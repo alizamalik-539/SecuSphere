@@ -10,3 +10,24 @@ class Finding:
     evidence: str
     remediation: str
     cwe: str | None = None
+
+
+@dataclass(slots=True)
+class FormInfo:
+    action: str
+    method: str
+    inputs: list[str]
+
+
+@dataclass(slots=True)
+class ReconResult:
+    final_url: str
+    status_code: int
+    scheme: str
+    hostname: str
+    port: int
+    path: str
+    query_params: dict[str, list[str]]
+    page_title: str | None
+    links: list[str]
+    forms: list[FormInfo]
