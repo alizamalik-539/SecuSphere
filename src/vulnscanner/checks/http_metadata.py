@@ -15,7 +15,9 @@ def collect_http_metadata(response: Response) -> dict:
     }
 
 
-def check_http_metadata(response: Response) -> list[Finding]:
+def check_http_metadata(
+    response: Response,
+) -> list[Finding]:
     findings = []
 
     server = response.headers.get("Server")
@@ -29,11 +31,15 @@ def check_http_metadata(response: Response) -> list[Finding]:
                 url=response.url,
                 severity="Informational",
                 confidence="High",
-                evidence=f"Server header disclosed: {server}",
-                remediation=(
-                    "Minimize unnecessary server version and operating "
-                    "system details in HTTP response headers where feasible."
+                evidence=(
+                    f"Server header disclosed: {server}"
                 ),
+                remediation=(
+                    "Minimize unnecessary server version and "
+                    "operating system details in HTTP response "
+                    "headers where feasible."
+                ),
+                category="Information Disclosure",
             )
         )
 
@@ -44,11 +50,15 @@ def check_http_metadata(response: Response) -> list[Finding]:
                 url=response.url,
                 severity="Informational",
                 confidence="High",
-                evidence=f"X-Powered-By header disclosed: {powered_by}",
-                remediation=(
-                    "Remove unnecessary X-Powered-By headers to reduce "
-                    "technology disclosure."
+                evidence=(
+                    f"X-Powered-By header disclosed: "
+                    f"{powered_by}"
                 ),
+                remediation=(
+                    "Remove unnecessary X-Powered-By headers "
+                    "to reduce technology disclosure."
+                ),
+                category="Information Disclosure",
             )
         )
 
@@ -59,10 +69,15 @@ def check_http_metadata(response: Response) -> list[Finding]:
                 url=response.url,
                 severity="Low",
                 confidence="High",
-                evidence="The HTTP response did not include a Content-Type header.",
-                remediation=(
-                    "Return an appropriate Content-Type header for HTTP responses."
+                evidence=(
+                    "The HTTP response did not include "
+                    "a Content-Type header."
                 ),
+                remediation=(
+                    "Return an appropriate Content-Type "
+                    "header for HTTP responses."
+                ),
+                category="HTTP Configuration",
             )
         )
 

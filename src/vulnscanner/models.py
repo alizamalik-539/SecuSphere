@@ -10,6 +10,10 @@ class Finding:
     evidence: str
     remediation: str
     cwe: str | None = None
+    category: str | None = None
+    parameter: str | None = None
+    risk_score: float | None = None
+    risk_label: str | None = None
 
 
 @dataclass(slots=True)

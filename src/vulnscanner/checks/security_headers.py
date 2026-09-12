@@ -27,7 +27,9 @@ SECURITY_HEADERS = {
 }
 
 
-def check_security_headers(response: Response) -> list[Finding]:
+def check_security_headers(
+    response: Response,
+) -> list[Finding]:
     findings = []
 
     for header, metadata in SECURITY_HEADERS.items():
@@ -38,8 +40,12 @@ def check_security_headers(response: Response) -> list[Finding]:
                     url=response.url,
                     severity=metadata["severity"],
                     confidence="High",
-                    evidence=f"{header} header was not present in the HTTP response.",
+                    evidence=(
+                        f"{header} header was not present "
+                        "in the HTTP response."
+                    ),
                     remediation=metadata["remediation"],
+                    category="Security Headers",
                 )
             )
 
@@ -47,7 +53,10 @@ def check_security_headers(response: Response) -> list[Finding]:
         if "Strict-Transport-Security" not in response.headers:
             findings.append(
                 Finding(
-                    title="Missing Security Header: Strict-Transport-Security",
+                    title=(
+                        "Missing Security Header: "
+                        "Strict-Transport-Security"
+                    ),
                     url=response.url,
                     severity="Medium",
                     confidence="High",
@@ -59,6 +68,7 @@ def check_security_headers(response: Response) -> list[Finding]:
                         "Set an appropriate Strict-Transport-Security header "
                         "for HTTPS responses."
                     ),
+                    category="Security Headers",
                 )
             )
 

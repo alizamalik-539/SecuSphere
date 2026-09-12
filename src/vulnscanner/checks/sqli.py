@@ -86,5 +86,7 @@ def check_dvwa_sqli(
                 "and avoid concatenating untrusted input into SQL."
             ),
             cwe="CWE-89",
+            category="Injection",
+            parameter="id",
         )
     ]

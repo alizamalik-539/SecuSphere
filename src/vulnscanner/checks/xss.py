@@ -71,5 +71,7 @@ def check_dvwa_reflected_xss(
                 "untrusted input before rendering it in HTML."
             ),
             cwe="CWE-79",
+            category="Cross-Site Scripting",
+            parameter="name",
         )
     ]

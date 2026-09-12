@@ -17,6 +17,7 @@ from vulnscanner.http_client import (
     fetch_url,
 )
 from vulnscanner.recon import collect_basic_recon
+from vulnscanner.risk import apply_risk_scores
 from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
 
@@ -155,6 +156,8 @@ def main() -> int:
             finally:
                 client.close()
 
+    apply_risk_scores(findings)
+
     print("\n=== Reconnaissance ===")
     print(f"Final URL: {recon.final_url}")
     print(f"HTTP Status: {recon.status_code}")
@@ -235,11 +238,18 @@ def main() -> int:
             else ""
         )
 
+        category = finding.category or "Uncategorized"
+        parameter = finding.parameter or "-"
+
         print(
             f"- {finding.title} | "
+            f"Category: {category} | "
+            f"Parameter: {parameter} | "
             f"{finding.severity} | "
             f"{finding.confidence}"
-            f"{cwe}"
+            f"{cwe} | "
+            f"Risk Score: {finding.risk_score} | "
+            f"{finding.risk_label}"
         )
 
     return 0
@@ -247,3 +257,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

@@ -34,15 +34,23 @@ def _format_name(name) -> str:
     return ", ".join(parts)
 
 
-def inspect_tls(url: str, timeout: int = 10) -> TLSInfo:
+def inspect_tls(
+    url: str,
+    timeout: int = 10,
+) -> TLSInfo:
     parsed = urlparse(url)
 
     if parsed.scheme != "https":
-        raise TLSError("TLS analysis requires an https:// target")
+        raise TLSError(
+            "TLS analysis requires an https:// target"
+        )
 
     hostname = parsed.hostname
+
     if not hostname:
-        raise TLSError("Unable to determine TLS hostname")
+        raise TLSError(
+            "Unable to determine TLS hostname"
+        )
 
     port = parsed.port or 443
 
@@ -60,20 +68,30 @@ def inspect_tls(url: str, timeout: int = 10) -> TLSInfo:
                 certificate = tls_socket.getpeercert()
 
                 cipher_info = tls_socket.cipher()
-                cipher = cipher_info[0] if cipher_info else "Unknown"
+                cipher = (
+                    cipher_info[0]
+                    if cipher_info
+                    else "Unknown"
+                )
 
-                protocol = tls_socket.version() or "Unknown"
+                protocol = (
+                    tls_socket.version()
+                    or "Unknown"
+                )
 
     except (OSError, ssl.SSLError) as exc:
         raise TLSError(
-            f"Unable to establish TLS connection to {hostname}:{port}"
+            f"Unable to establish TLS connection "
+            f"to {hostname}:{port}"
         ) from exc
 
     not_before = certificate.get("notBefore")
     not_after = certificate.get("notAfter")
 
     if not not_before or not not_after:
-        raise TLSError("Certificate validity dates are unavailable")
+        raise TLSError(
+            "Certificate validity dates are unavailable"
+        )
 
     valid_from_dt = datetime.strptime(
         not_before,
@@ -121,11 +139,14 @@ def check_tls_security(
                 confidence="High",
                 evidence=(
                     f"The TLS certificate expired "
-                    f"{abs(tls_info.days_remaining)} days ago."
+                    f"{abs(tls_info.days_remaining)} "
+                    "days ago."
                 ),
                 remediation=(
-                    "Renew and deploy a valid TLS certificate."
+                    "Renew and deploy a valid TLS "
+                    "certificate."
                 ),
+                category="TLS Security",
             )
         )
 
@@ -141,12 +162,17 @@ def check_tls_security(
                     f"{tls_info.days_remaining} days."
                 ),
                 remediation=(
-                    "Renew the TLS certificate before expiration."
+                    "Renew the TLS certificate before "
+                    "expiration."
                 ),
+                category="TLS Security",
             )
         )
 
-    if tls_info.protocol in {"TLSv1", "TLSv1.1"}:
+    if tls_info.protocol in {
+        "TLSv1",
+        "TLSv1.1",
+    }:
         findings.append(
             Finding(
                 title="Deprecated TLS Protocol",
@@ -158,9 +184,10 @@ def check_tls_security(
                     f"{tls_info.protocol}."
                 ),
                 remediation=(
-                    "Disable deprecated TLS versions and support "
-                    "TLS 1.2 or TLS 1.3."
+                    "Disable deprecated TLS versions "
+                    "and support TLS 1.2 or TLS 1.3."
                 ),
+                category="TLS Security",
             )
         )
 
