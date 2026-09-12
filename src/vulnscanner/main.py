@@ -6,6 +6,7 @@ from vulnscanner.checks.http_metadata import (
     collect_http_metadata,
 )
 from vulnscanner.checks.security_headers import check_security_headers
+from vulnscanner.directory_enum import enumerate_directories
 from vulnscanner.http_client import HttpClientError, fetch_url
 from vulnscanner.recon import collect_basic_recon
 from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
@@ -20,6 +21,12 @@ def parse_args():
     parser.add_argument(
         "target",
         help="Target URL to scan"
+    )
+
+    parser.add_argument(
+        "--enumerate",
+        action="store_true",
+        help="Run controlled directory enumeration"
     )
 
     return parser.parse_args()
@@ -63,6 +70,13 @@ def main() -> int:
         except TLSError as exc:
             tls_error = str(exc)
 
+    directory_results = []
+
+    if args.enumerate:
+        directory_results = enumerate_directories(
+            recon.final_url
+        )
+
     print("\n=== Reconnaissance ===")
     print(f"Final URL: {recon.final_url}")
     print(f"HTTP Status: {recon.status_code}")
@@ -104,6 +118,17 @@ def main() -> int:
         print(f"TLS Error: {tls_error}")
     else:
         print("Skipped: target is not using HTTPS")
+
+    if args.enumerate:
+        print("\n=== Directory Enumeration ===")
+        print(f"Paths checked: {len(directory_results)}")
+
+        for result in directory_results:
+            print(
+                f"- {result.status_code} | "
+                f"{result.classification} | "
+                f"{result.path}"
+            )
 
     print("\n=== Security Findings ===")
     print(f"Findings: {len(findings)}")
