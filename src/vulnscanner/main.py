@@ -1,4 +1,5 @@
 import argparse
+from urllib.parse import urlparse
 
 from vulnscanner.checks.cookies import check_cookie_security
 from vulnscanner.checks.http_metadata import (
@@ -6,8 +7,15 @@ from vulnscanner.checks.http_metadata import (
     collect_http_metadata,
 )
 from vulnscanner.checks.security_headers import check_security_headers
+from vulnscanner.checks.sqli import check_dvwa_sqli
+from vulnscanner.checks.xss import check_dvwa_reflected_xss
 from vulnscanner.directory_enum import enumerate_directories
-from vulnscanner.http_client import HttpClientError, fetch_url
+from vulnscanner.dvwa_auth import DVWAAuthError, login_dvwa
+from vulnscanner.http_client import (
+    HttpClient,
+    HttpClientError,
+    fetch_url,
+)
 from vulnscanner.recon import collect_basic_recon
 from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
@@ -20,16 +28,36 @@ def parse_args():
 
     parser.add_argument(
         "target",
-        help="Target URL to scan"
+        help="Target URL to scan",
     )
 
     parser.add_argument(
         "--enumerate",
         action="store_true",
-        help="Run controlled directory enumeration"
+        help="Run controlled directory enumeration",
+    )
+
+    parser.add_argument(
+        "--active-lab",
+        action="store_true",
+        help=(
+            "Run controlled SQLi and reflected XSS checks "
+            "against the local DVWA lab only"
+        ),
     )
 
     return parser.parse_args()
+
+
+def build_origin(url: str) -> str:
+    parsed = urlparse(url)
+
+    origin = f"{parsed.scheme}://{parsed.hostname}"
+
+    if parsed.port:
+        origin += f":{parsed.port}"
+
+    return origin
 
 
 def main() -> int:
@@ -76,6 +104,56 @@ def main() -> int:
         directory_results = enumerate_directories(
             recon.final_url
         )
+
+    active_findings = []
+    active_error = None
+    active_base = None
+
+    if args.active_lab:
+        parsed_target = urlparse(target)
+
+        if parsed_target.hostname not in {
+            "localhost",
+            "127.0.0.1",
+        }:
+            active_error = (
+                "Active checks are restricted to the local lab"
+            )
+        else:
+            client = HttpClient()
+
+            try:
+                origin = build_origin(target)
+
+                active_base = login_dvwa(
+                    client,
+                    origin,
+                )
+
+                active_findings.extend(
+                    check_dvwa_sqli(
+                        client,
+                        active_base,
+                    )
+                )
+
+                active_findings.extend(
+                    check_dvwa_reflected_xss(
+                        client,
+                        active_base,
+                    )
+                )
+
+                findings.extend(active_findings)
+
+            except (
+                HttpClientError,
+                DVWAAuthError,
+            ) as exc:
+                active_error = str(exc)
+
+            finally:
+                client.close()
 
     print("\n=== Reconnaissance ===")
     print(f"Final URL: {recon.final_url}")
@@ -124,20 +202,44 @@ def main() -> int:
         print(f"Paths checked: {len(directory_results)}")
 
         for result in directory_results:
-            print(
+            line = (
                 f"- {result.status_code} | "
                 f"{result.classification} | "
                 f"{result.path}"
+            )
+
+            if result.location:
+                line += f" | Location: {result.location}"
+
+            print(line)
+
+    if args.active_lab:
+        print("\n=== Controlled Active Lab Checks ===")
+
+        if active_error:
+            print(f"Error: {active_error}")
+        else:
+            print(f"DVWA Base: {active_base}")
+            print(
+                f"Active findings added: "
+                f"{len(active_findings)}"
             )
 
     print("\n=== Security Findings ===")
     print(f"Findings: {len(findings)}")
 
     for finding in findings:
+        cwe = (
+            f" | {finding.cwe}"
+            if finding.cwe
+            else ""
+        )
+
         print(
             f"- {finding.title} | "
             f"{finding.severity} | "
             f"{finding.confidence}"
+            f"{cwe}"
         )
 
     return 0
