@@ -1,6 +1,7 @@
 import argparse
 from urllib.parse import urlparse
 
+from vulnscanner.ai.analyzer import AIAnalysisError, enrich_finding
 from vulnscanner.checks.cookies import check_cookie_security
 from vulnscanner.checks.http_metadata import (
     check_http_metadata,
@@ -20,6 +21,13 @@ from vulnscanner.recon import collect_basic_recon
 from vulnscanner.risk import apply_risk_scores
 from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
+
+
+AI_SEVERITIES = {
+    "Medium",
+    "High",
+    "Critical",
+}
 
 
 def parse_args():
@@ -44,6 +52,15 @@ def parse_args():
         help=(
             "Run controlled SQLi and reflected XSS checks "
             "against the local DVWA lab only"
+        ),
+    )
+
+    parser.add_argument(
+        "--ai",
+        action="store_true",
+        help=(
+            "Enrich Medium, High, and Critical findings "
+            "using the local Ollama model"
         ),
     )
 
@@ -158,6 +175,44 @@ def main() -> int:
 
     apply_risk_scores(findings)
 
+    ai_enriched_count = 0
+    ai_errors = []
+
+    if args.ai:
+        print("\n=== Local AI Enrichment ===")
+
+        eligible_findings = [
+            finding
+            for finding in findings
+            if finding.severity in AI_SEVERITIES
+        ]
+
+        print(
+            f"Eligible findings: "
+            f"{len(eligible_findings)}"
+        )
+
+        for finding in eligible_findings:
+            print(
+                f"Analyzing: {finding.title}"
+            )
+
+            try:
+                enrich_finding(finding)
+                ai_enriched_count += 1
+
+            except AIAnalysisError as exc:
+                error = (
+                    f"{finding.title}: {exc}"
+                )
+                ai_errors.append(error)
+                print(f"AI Error: {error}")
+
+        print(
+            f"AI findings enriched: "
+            f"{ai_enriched_count}"
+        )
+
     print("\n=== Reconnaissance ===")
     print(f"Final URL: {recon.final_url}")
     print(f"HTTP Status: {recon.status_code}")
@@ -252,9 +307,28 @@ def main() -> int:
             f"{finding.risk_label}"
         )
 
+        if finding.ai_explanation:
+            print(
+                f"  AI Explanation: "
+                f"{finding.ai_explanation}"
+            )
+            print(
+                f"  AI Potential Impact: "
+                f"{finding.ai_potential_impact}"
+            )
+            print(
+                f"  AI Remediation: "
+                f"{finding.ai_recommended_remediation}"
+            )
+
+    if args.ai and ai_errors:
+        print("\n=== AI Errors ===")
+
+        for error in ai_errors:
+            print(f"- {error}")
+
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

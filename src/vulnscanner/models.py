@@ -14,6 +14,9 @@ class Finding:
     parameter: str | None = None
     risk_score: float | None = None
     risk_label: str | None = None
+    ai_explanation: str | None = None
+    ai_potential_impact: str | None = None
+    ai_recommended_remediation: str | None = None
 
 
 @dataclass(slots=True)
