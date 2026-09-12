@@ -8,6 +8,7 @@ from vulnscanner.checks.http_metadata import (
 from vulnscanner.checks.security_headers import check_security_headers
 from vulnscanner.http_client import HttpClientError, fetch_url
 from vulnscanner.recon import collect_basic_recon
+from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
 
 
@@ -47,6 +48,21 @@ def main() -> int:
     findings.extend(check_cookie_security(response))
     findings.extend(check_http_metadata(response))
 
+    tls_info = None
+    tls_error = None
+
+    if recon.scheme == "https":
+        try:
+            tls_info = inspect_tls(recon.final_url)
+            findings.extend(
+                check_tls_security(
+                    recon.final_url,
+                    tls_info,
+                )
+            )
+        except TLSError as exc:
+            tls_error = str(exc)
+
     print("\n=== Reconnaissance ===")
     print(f"Final URL: {recon.final_url}")
     print(f"HTTP Status: {recon.status_code}")
@@ -71,6 +87,23 @@ def main() -> int:
     print(f"Content-Type: {http_metadata['content_type']}")
     print(f"Content-Length: {http_metadata['content_length']}")
     print(f"Redirects: {http_metadata['redirects']}")
+
+    print("\n=== TLS Analysis ===")
+
+    if tls_info:
+        print(f"Hostname: {tls_info.hostname}")
+        print(f"Port: {tls_info.port}")
+        print(f"Protocol: {tls_info.protocol}")
+        print(f"Cipher: {tls_info.cipher}")
+        print(f"Subject: {tls_info.certificate_subject}")
+        print(f"Issuer: {tls_info.certificate_issuer}")
+        print(f"Valid from: {tls_info.valid_from}")
+        print(f"Valid until: {tls_info.valid_until}")
+        print(f"Days remaining: {tls_info.days_remaining}")
+    elif tls_error:
+        print(f"TLS Error: {tls_error}")
+    else:
+        print("Skipped: target is not using HTTPS")
 
     print("\n=== Security Findings ===")
     print(f"Findings: {len(findings)}")
