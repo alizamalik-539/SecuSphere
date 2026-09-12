@@ -43,4 +43,23 @@ def check_security_headers(response: Response) -> list[Finding]:
                 )
             )
 
+    if response.url.lower().startswith("https://"):
+        if "Strict-Transport-Security" not in response.headers:
+            findings.append(
+                Finding(
+                    title="Missing Security Header: Strict-Transport-Security",
+                    url=response.url,
+                    severity="Medium",
+                    confidence="High",
+                    evidence=(
+                        "Strict-Transport-Security header was not present "
+                        "in the HTTPS response."
+                    ),
+                    remediation=(
+                        "Set an appropriate Strict-Transport-Security header "
+                        "for HTTPS responses."
+                    ),
+                )
+            )
+
     return findings

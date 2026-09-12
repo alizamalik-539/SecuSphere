@@ -1,5 +1,10 @@
 import argparse
 
+from vulnscanner.checks.cookies import check_cookie_security
+from vulnscanner.checks.http_metadata import (
+    check_http_metadata,
+    collect_http_metadata,
+)
 from vulnscanner.checks.security_headers import check_security_headers
 from vulnscanner.http_client import HttpClientError, fetch_url
 from vulnscanner.recon import collect_basic_recon
@@ -35,7 +40,12 @@ def main() -> int:
         return 1
 
     recon = collect_basic_recon(response)
-    findings = check_security_headers(response)
+    http_metadata = collect_http_metadata(response)
+
+    findings = []
+    findings.extend(check_security_headers(response))
+    findings.extend(check_cookie_security(response))
+    findings.extend(check_http_metadata(response))
 
     print("\n=== Reconnaissance ===")
     print(f"Final URL: {recon.final_url}")
@@ -55,6 +65,12 @@ def main() -> int:
             f"{form.action} | "
             f"Inputs: {form.inputs}"
         )
+
+    print("\n=== HTTP Metadata ===")
+    print(f"Server: {http_metadata['server']}")
+    print(f"Content-Type: {http_metadata['content_type']}")
+    print(f"Content-Length: {http_metadata['content_length']}")
+    print(f"Redirects: {http_metadata['redirects']}")
 
     print("\n=== Security Findings ===")
     print(f"Findings: {len(findings)}")
