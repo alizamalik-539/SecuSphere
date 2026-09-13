@@ -1,5 +1,6 @@
 from dataclasses import asdict
 from pathlib import Path
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -14,6 +15,7 @@ from vulnscanner.web_http import fetch_public_url
 WEB_DIR = Path(__file__).resolve().parent / "web"
 STATIC_DIR = WEB_DIR / "static"
 INDEX_FILE = WEB_DIR / "index.html"
+REPORTS_DIR = Path.cwd() / "reports" / "web"
 
 
 app = FastAPI(
@@ -35,6 +37,32 @@ class ScanRequest(BaseModel):
     )
 
 
+def _report_path(scan_id: UUID, filename: str) -> Path:
+    return REPORTS_DIR / str(scan_id) / filename
+
+
+def _download_report(
+    scan_id: UUID,
+    filename: str,
+    media_type: str,
+) -> FileResponse:
+    path = _report_path(scan_id, filename)
+
+    if not path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Report not found",
+        )
+
+    extension = path.suffix
+
+    return FileResponse(
+        path,
+        media_type=media_type,
+        filename=f"vulnerability-scan-{scan_id}{extension}",
+    )
+
+
 @app.get("/", include_in_schema=False)
 def home() -> FileResponse:
     return FileResponse(INDEX_FILE)
@@ -49,12 +77,18 @@ def health() -> dict[str, str]:
 
 @app.post("/api/scans")
 def create_scan(request: ScanRequest) -> dict:
+    scan_id = uuid4()
+    html_path = _report_path(scan_id, "report.html")
+    json_path = _report_path(scan_id, "report.json")
+
     try:
         result = run_scan(
             request.target,
             ScanOptions(
                 enumerate=False,
                 ai=False,
+                html_report_path=str(html_path),
+                json_report_path=str(json_path),
             ),
             fetcher=fetch_public_url,
         )
@@ -73,6 +107,7 @@ def create_scan(request: ScanRequest) -> dict:
 
     return {
         "status": "completed",
+        "scan_id": str(scan_id),
         "target": result.recon.final_url,
         "summary": {
             "total": len(result.findings),
@@ -91,4 +126,26 @@ def create_scan(request: ScanRequest) -> dict:
             asdict(finding)
             for finding in result.findings
         ],
+        "downloads": {
+            "html": f"/api/scans/{scan_id}/report.html",
+            "json": f"/api/scans/{scan_id}/report.json",
+        },
     }
+
+
+@app.get("/api/scans/{scan_id}/report.html")
+def download_html_report(scan_id: UUID) -> FileResponse:
+    return _download_report(
+        scan_id,
+        "report.html",
+        "text/html; charset=utf-8",
+    )
+
+
+@app.get("/api/scans/{scan_id}/report.json")
+def download_json_report(scan_id: UUID) -> FileResponse:
+    return _download_report(
+        scan_id,
+        "report.json",
+        "application/json",
+    )
