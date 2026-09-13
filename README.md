@@ -65,29 +65,29 @@ The active checks are designed for intentionally vulnerable local labs such as D
 
 ~~~text
 src/
-+-- vulnscanner/
-    +-- ai/
-    ¦   +-- analyzer.py
-    ¦   +-- prompt.py
-    +-- checks/
-    ¦   +-- cookies.py
-    ¦   +-- http_metadata.py
-    ¦   +-- security_headers.py
-    ¦   +-- sqli.py
-    ¦   +-- xss.py
-    +-- reporting/
-    ¦   +-- html_report.py
-    ¦   +-- json_report.py
-    +-- directory_enum.py
-    +-- dvwa_auth.py
-    +-- http_client.py
-    +-- main.py
-    +-- models.py
-    +-- recon.py
-    +-- risk.py
-    +-- risk_gate.py
-    +-- tls.py
-    +-- url_utils.py
+`-- vulnscanner/
+    |-- ai/
+    |   |-- analyzer.py
+    |   `-- prompt.py
+    |-- checks/
+    |   |-- cookies.py
+    |   |-- http_metadata.py
+    |   |-- security_headers.py
+    |   |-- sqli.py
+    |   `-- xss.py
+    |-- reporting/
+    |   |-- html_report.py
+    |   `-- json_report.py
+    |-- directory_enum.py
+    |-- dvwa_auth.py
+    |-- http_client.py
+    |-- main.py
+    |-- models.py
+    |-- recon.py
+    |-- risk.py
+    |-- risk_gate.py
+    |-- tls.py
+    `-- url_utils.py
 ~~~
 
 ## Requirements
