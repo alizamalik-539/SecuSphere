@@ -1,4 +1,7 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
+
+from requests import Response
 
 from vulnscanner.ai.analyzer import AIAnalysisError, enrich_finding
 from vulnscanner.checks.cookies import check_cookie_security
@@ -17,6 +20,7 @@ from vulnscanner.url_utils import validate_url
 
 
 AI_SEVERITIES = {"Medium", "High", "Critical"}
+Fetcher = Callable[[str], Response]
 
 
 @dataclass(slots=True)
@@ -43,10 +47,14 @@ class ScanResult:
     json_report_path: str | None = None
 
 
-def run_scan(target_url: str, options: ScanOptions | None = None) -> ScanResult:
+def run_scan(
+    target_url: str,
+    options: ScanOptions | None = None,
+    fetcher: Fetcher = fetch_url,
+) -> ScanResult:
     options = options or ScanOptions()
     target = validate_url(target_url)
-    response = fetch_url(target)
+    response = fetcher(target)
 
     recon = collect_basic_recon(response)
     http_metadata = collect_http_metadata(response)
