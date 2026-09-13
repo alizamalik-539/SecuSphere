@@ -18,6 +18,7 @@ from vulnscanner.http_client import (
     fetch_url,
 )
 from vulnscanner.recon import collect_basic_recon
+from vulnscanner.reporting.html_report import generate_html_report
 from vulnscanner.risk import apply_risk_scores
 from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
@@ -61,6 +62,15 @@ def parse_args():
         help=(
             "Enrich Medium, High, and Critical findings "
             "using the local Ollama model"
+        ),
+    )
+
+    parser.add_argument(
+        "--report",
+        metavar="PATH",
+        help=(
+            "Generate an HTML security report "
+            "at the specified path"
         ),
     )
 
@@ -326,6 +336,16 @@ def main() -> int:
 
         for error in ai_errors:
             print(f"- {error}")
+
+    if args.report:
+        report_path = generate_html_report(
+            target=recon.final_url,
+            findings=findings,
+            output_path=args.report,
+        )
+
+        print("\n=== HTML Report ===")
+        print(f"Report generated: {report_path}")
 
     return 0
 
