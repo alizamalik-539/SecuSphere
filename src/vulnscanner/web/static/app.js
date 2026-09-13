@@ -5,14 +5,8 @@ const loadingPanel = document.querySelector("#loading-panel");
 const errorPanel = document.querySelector("#error-panel");
 const resultsPanel = document.querySelector("#results");
 const findingsList = document.querySelector("#findings-list");
-
-const riskKeys = [
-  "Critical",
-  "High",
-  "Medium",
-  "Low",
-  "Informational",
-];
+const downloadHtml = document.querySelector("#download-html");
+const downloadJson = document.querySelector("#download-json");
 
 function setLoading(isLoading) {
   scanButton.disabled = isLoading;
@@ -117,6 +111,27 @@ function renderFinding(finding) {
   return article;
 }
 
+function configureDownloads(downloads) {
+  const htmlUrl = downloads?.html;
+  const jsonUrl = downloads?.json;
+
+  if (htmlUrl) {
+    downloadHtml.href = htmlUrl;
+    downloadHtml.hidden = false;
+  } else {
+    downloadHtml.removeAttribute("href");
+    downloadHtml.hidden = true;
+  }
+
+  if (jsonUrl) {
+    downloadJson.href = jsonUrl;
+    downloadJson.hidden = false;
+  } else {
+    downloadJson.removeAttribute("href");
+    downloadJson.hidden = true;
+  }
+}
+
 function renderResults(data) {
   resultsPanel.hidden = false;
 
@@ -140,6 +155,8 @@ function renderResults(data) {
   setText("#recon-links", data.recon?.links_found ?? 0, "0");
   setText("#recon-forms", data.recon?.forms_found ?? 0, "0");
   setText("#recon-url", data.recon?.final_url);
+
+  configureDownloads(data.downloads);
 
   const findings = Array.isArray(data.findings) ? data.findings : [];
   setText(
@@ -192,6 +209,7 @@ async function scanTarget(target) {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   clearError();
+  configureDownloads(null);
 
   const target = targetInput.value.trim();
 
