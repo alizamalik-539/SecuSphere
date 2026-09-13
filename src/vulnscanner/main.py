@@ -21,6 +21,7 @@ from vulnscanner.recon import collect_basic_recon
 from vulnscanner.reporting.html_report import generate_html_report
 from vulnscanner.reporting.json_report import generate_json_report
 from vulnscanner.risk import apply_risk_scores
+from vulnscanner.risk_gate import count_risks, meets_risk_threshold
 from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
 
@@ -81,6 +82,21 @@ def parse_args():
         help=(
             "Generate a machine-readable JSON report "
             "at the specified path"
+        ),
+    )
+
+    parser.add_argument(
+        "--fail-on-risk",
+        choices=[
+            "informational",
+            "low",
+            "medium",
+            "high",
+            "critical",
+        ],
+        help=(
+            "Return a non-zero exit code when a finding "
+            "meets or exceeds the selected risk level"
         ),
     )
 
@@ -366,6 +382,46 @@ def main() -> int:
 
         print("\n=== JSON Report ===")
         print(f"JSON report generated: {json_path}")
+
+    risk_counts = count_risks(
+        findings
+    )
+
+    print("\n=== Scan Summary ===")
+    print(f"Total findings: {len(findings)}")
+    print(f"Critical: {risk_counts['Critical']}")
+    print(f"High: {risk_counts['High']}")
+    print(f"Medium: {risk_counts['Medium']}")
+    print(f"Low: {risk_counts['Low']}")
+    print(
+        f"Informational: "
+        f"{risk_counts['Informational']}"
+    )
+
+    if args.ai:
+        print(
+            f"AI enriched: "
+            f"{ai_enriched_count}"
+        )
+
+    print("Scan status: completed")
+
+    if args.fail_on_risk:
+        threshold = args.fail_on_risk.capitalize()
+
+        threshold_met = meets_risk_threshold(
+            findings,
+            threshold,
+        )
+
+        print("\n=== Risk Gate ===")
+        print(f"Threshold: {threshold}")
+
+        if threshold_met:
+            print("Result: threshold met")
+            return 3
+
+        print("Result: threshold not met")
 
     return 0
 
