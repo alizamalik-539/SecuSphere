@@ -1,6 +1,9 @@
 from dataclasses import asdict
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from vulnscanner.http_client import HttpClientError
@@ -8,9 +11,20 @@ from vulnscanner.scanner import ScanOptions, run_scan
 from vulnscanner.web_http import fetch_public_url
 
 
+WEB_DIR = Path(__file__).resolve().parent / "web"
+STATIC_DIR = WEB_DIR / "static"
+INDEX_FILE = WEB_DIR / "index.html"
+
+
 app = FastAPI(
     title="AI Web Vulnerability Scanner API",
     version="1.1.0-web-mvp",
+)
+
+app.mount(
+    "/static",
+    StaticFiles(directory=STATIC_DIR),
+    name="static",
 )
 
 
@@ -19,6 +33,11 @@ class ScanRequest(BaseModel):
         min_length=8,
         max_length=2048,
     )
+
+
+@app.get("/", include_in_schema=False)
+def home() -> FileResponse:
+    return FileResponse(INDEX_FILE)
 
 
 @app.get("/health")
