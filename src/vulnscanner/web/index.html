@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AI-assisted passive web security scanner dashboard">
+  <title>AI Web Vulnerability Scanner</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="AI Web Vulnerability Scanner home">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span>
+          <strong>AI Web Vulnerability Scanner</strong>
+          <small>Security assessment dashboard</small>
+        </span>
+      </a>
+      <span class="mode-badge">Passive Safe Mode</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">WEB SECURITY ASSESSMENT</p>
+          <h1>Scan a public website from one interface.</h1>
+          <p class="hero-text">
+            Run deterministic passive checks, review evidence-based findings,
+            and inspect the calculated risk summary without using the CLI.
+          </p>
+        </div>
+
+        <form id="scan-form" class="scan-panel" novalidate>
+          <label for="target">Target URL</label>
+          <div class="input-row">
+            <input
+              id="target"
+              name="target"
+              type="url"
+              inputmode="url"
+              autocomplete="url"
+              placeholder="https://example.com"
+              maxlength="2048"
+              required
+            >
+            <button id="scan-button" type="submit">
+              <span class="button-label">Scan Website</span>
+              <span class="spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+          <p class="safety-note">
+            Public HTTP(S) targets only. Private, loopback, link-local, and
+            reserved addresses are blocked by the web scanner.
+          </p>
+        </form>
+      </section>
+
+      <section id="error-panel" class="alert" role="alert" hidden></section>
+
+      <section id="loading-panel" class="loading-panel" aria-live="polite" hidden>
+        <div class="loading-pulse" aria-hidden="true"></div>
+        <div>
+          <strong>Scanning target...</strong>
+          <p>Collecting HTTP metadata, security headers, cookies, TLS information, and risk evidence.</p>
+        </div>
+      </section>
+
+      <section id="results" class="results" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">SCAN COMPLETED</p>
+            <h2 id="result-target">Results</h2>
+          </div>
+          <span id="http-status" class="status-pill"></span>
+        </div>
+
+        <div class="summary-grid" aria-label="Risk summary">
+          <article class="summary-card total-card">
+            <span>Total</span>
+            <strong id="count-total">0</strong>
+          </article>
+          <article class="summary-card critical-card">
+            <span>Critical</span>
+            <strong id="count-critical">0</strong>
+          </article>
+          <article class="summary-card high-card">
+            <span>High</span>
+            <strong id="count-high">0</strong>
+          </article>
+          <article class="summary-card medium-card">
+            <span>Medium</span>
+            <strong id="count-medium">0</strong>
+          </article>
+          <article class="summary-card low-card">
+            <span>Low</span>
+            <strong id="count-low">0</strong>
+          </article>
+          <article class="summary-card info-card">
+            <span>Informational</span>
+            <strong id="count-informational">0</strong>
+          </article>
+        </div>
+
+        <div class="content-grid">
+          <section class="panel">
+            <div class="panel-heading">
+              <h3>Reconnaissance</h3>
+              <span>Target metadata</span>
+            </div>
+            <dl class="recon-grid">
+              <div><dt>Hostname</dt><dd id="recon-hostname">-</dd></div>
+              <div><dt>Scheme</dt><dd id="recon-scheme">-</dd></div>
+              <div><dt>Page title</dt><dd id="recon-title">-</dd></div>
+              <div><dt>Links found</dt><dd id="recon-links">0</dd></div>
+              <div><dt>Forms found</dt><dd id="recon-forms">0</dd></div>
+              <div><dt>Final URL</dt><dd id="recon-url" class="break-text">-</dd></div>
+            </dl>
+          </section>
+
+          <section class="panel findings-panel">
+            <div class="panel-heading">
+              <h3>Security Findings</h3>
+              <span id="finding-count-label">0 findings</span>
+            </div>
+            <div id="findings-list" class="findings-list"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>AI Web Vulnerability Scanner</span>
+      <span>Deterministic detection · Passive web MVP</span>
+    </footer>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
