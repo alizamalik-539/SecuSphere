@@ -19,6 +19,7 @@ from vulnscanner.http_client import (
 )
 from vulnscanner.recon import collect_basic_recon
 from vulnscanner.reporting.html_report import generate_html_report
+from vulnscanner.reporting.json_report import generate_json_report
 from vulnscanner.risk import apply_risk_scores
 from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
@@ -70,6 +71,15 @@ def parse_args():
         metavar="PATH",
         help=(
             "Generate an HTML security report "
+            "at the specified path"
+        ),
+    )
+
+    parser.add_argument(
+        "--json",
+        metavar="PATH",
+        help=(
+            "Generate a machine-readable JSON report "
             "at the specified path"
         ),
     )
@@ -346,6 +356,16 @@ def main() -> int:
 
         print("\n=== HTML Report ===")
         print(f"Report generated: {report_path}")
+
+    if args.json:
+        json_path = generate_json_report(
+            target=recon.final_url,
+            findings=findings,
+            output_path=args.json,
+        )
+
+        print("\n=== JSON Report ===")
+        print(f"JSON report generated: {json_path}")
 
     return 0
 
