@@ -27,7 +27,7 @@
           <h1>Scan a public website from one interface.</h1>
           <p class="hero-text">
             Run deterministic passive checks, review evidence-based findings,
-            and inspect the calculated risk summary without using the CLI.
+            and optionally enrich eligible findings with local AI analysis.
           </p>
         </div>
 
@@ -49,9 +49,20 @@
               <span class="spinner" aria-hidden="true"></span>
             </button>
           </div>
+
+          <label class="ai-toggle" for="ai-enabled">
+            <input id="ai-enabled" type="checkbox">
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+            <span>
+              <strong>AI-assisted analysis</strong>
+              <small>Use local Ollama to explain eligible Medium, High, and Critical findings.</small>
+            </span>
+          </label>
+
           <p class="safety-note">
             Public HTTP(S) targets only. Private, loopback, link-local, and
-            reserved addresses are blocked by the web scanner.
+            reserved addresses are blocked by the web scanner. AI never decides
+            whether a vulnerability exists and does not change Risk Scores.
           </p>
         </form>
       </section>
@@ -61,8 +72,8 @@
       <section id="loading-panel" class="loading-panel" aria-live="polite" hidden>
         <div class="loading-pulse" aria-hidden="true"></div>
         <div>
-          <strong>Scanning target...</strong>
-          <p>Collecting HTTP metadata, security headers, cookies, TLS information, and risk evidence.</p>
+          <strong id="loading-title">Scanning target...</strong>
+          <p id="loading-text">Collecting HTTP metadata, security headers, cookies, TLS information, and risk evidence.</p>
         </div>
       </section>
 
@@ -73,6 +84,7 @@
             <h2 id="result-target">Results</h2>
           </div>
           <div class="result-actions">
+            <span id="ai-status" class="ai-status" hidden></span>
             <a id="download-html" class="download-link" href="#" download hidden>Download HTML Report</a>
             <a id="download-json" class="download-link secondary" href="#" download hidden>Download JSON</a>
             <span id="http-status" class="status-pill"></span>
@@ -80,38 +92,17 @@
         </div>
 
         <div class="summary-grid" aria-label="Risk summary">
-          <article class="summary-card total-card">
-            <span>Total</span>
-            <strong id="count-total">0</strong>
-          </article>
-          <article class="summary-card critical-card">
-            <span>Critical</span>
-            <strong id="count-critical">0</strong>
-          </article>
-          <article class="summary-card high-card">
-            <span>High</span>
-            <strong id="count-high">0</strong>
-          </article>
-          <article class="summary-card medium-card">
-            <span>Medium</span>
-            <strong id="count-medium">0</strong>
-          </article>
-          <article class="summary-card low-card">
-            <span>Low</span>
-            <strong id="count-low">0</strong>
-          </article>
-          <article class="summary-card info-card">
-            <span>Informational</span>
-            <strong id="count-informational">0</strong>
-          </article>
+          <article class="summary-card total-card"><span>Total</span><strong id="count-total">0</strong></article>
+          <article class="summary-card critical-card"><span>Critical</span><strong id="count-critical">0</strong></article>
+          <article class="summary-card high-card"><span>High</span><strong id="count-high">0</strong></article>
+          <article class="summary-card medium-card"><span>Medium</span><strong id="count-medium">0</strong></article>
+          <article class="summary-card low-card"><span>Low</span><strong id="count-low">0</strong></article>
+          <article class="summary-card info-card"><span>Informational</span><strong id="count-informational">0</strong></article>
         </div>
 
         <div class="content-grid">
           <section class="panel">
-            <div class="panel-heading">
-              <h3>Reconnaissance</h3>
-              <span>Target metadata</span>
-            </div>
+            <div class="panel-heading"><h3>Reconnaissance</h3><span>Target metadata</span></div>
             <dl class="recon-grid">
               <div><dt>Hostname</dt><dd id="recon-hostname">-</dd></div>
               <div><dt>Scheme</dt><dd id="recon-scheme">-</dd></div>
@@ -123,10 +114,7 @@
           </section>
 
           <section class="panel findings-panel">
-            <div class="panel-heading">
-              <h3>Security Findings</h3>
-              <span id="finding-count-label">0 findings</span>
-            </div>
+            <div class="panel-heading"><h3>Security Findings</h3><span id="finding-count-label">0 findings</span></div>
             <div id="findings-list" class="findings-list"></div>
           </section>
         </div>
@@ -135,7 +123,7 @@
 
     <footer>
       <span>AI Web Vulnerability Scanner</span>
-      <span>Deterministic detection · Passive web MVP</span>
+      <span>Deterministic detection · Optional local AI enrichment</span>
     </footer>
   </div>
 
