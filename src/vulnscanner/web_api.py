@@ -35,6 +35,7 @@ class ScanRequest(BaseModel):
         min_length=8,
         max_length=2048,
     )
+    ai: bool = False
 
 
 def _report_path(scan_id: UUID, filename: str) -> Path:
@@ -86,7 +87,7 @@ def create_scan(request: ScanRequest) -> dict:
             request.target,
             ScanOptions(
                 enumerate=False,
-                ai=False,
+                ai=request.ai,
                 html_report_path=str(html_path),
                 json_report_path=str(json_path),
             ),
@@ -112,6 +113,11 @@ def create_scan(request: ScanRequest) -> dict:
         "summary": {
             "total": len(result.findings),
             **result.risk_counts,
+        },
+        "ai": {
+            "enabled": request.ai,
+            "enriched": result.ai_enriched_count,
+            "errors": result.ai_errors,
         },
         "recon": {
             "final_url": result.recon.final_url,
