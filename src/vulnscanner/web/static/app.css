@@ -514,6 +514,20 @@ dd {
   display: flex;
   flex: 0 0 auto;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.history-delete {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid rgba(251, 113, 133, 0.42);
+  color: #fecdd3;
+  background: rgba(127, 29, 29, 0.22);
+}
+
+.history-delete:hover {
+  border-color: rgba(251, 113, 133, 0.72);
+  background: rgba(127, 29, 29, 0.34);
 }
 
 .empty-state {
