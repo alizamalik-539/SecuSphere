@@ -11,6 +11,8 @@ const findingsList = document.querySelector("#findings-list");
 const downloadHtml = document.querySelector("#download-html");
 const downloadJson = document.querySelector("#download-json");
 const aiStatus = document.querySelector("#ai-status");
+const historyList = document.querySelector("#history-list");
+const refreshHistoryButton = document.querySelector("#refresh-history");
 
 function setLoading(isLoading, useAi = false) {
   scanButton.disabled = isLoading;
@@ -169,6 +171,89 @@ function renderResults(data) {
   resultsPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function formatDate(value) {
+  if (!value) return "Unknown time";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+function renderHistory(scans) {
+  historyList.replaceChildren();
+
+  if (!Array.isArray(scans) || !scans.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No saved scans yet.";
+    historyList.appendChild(empty);
+    return;
+  }
+
+  scans.forEach((scan) => {
+    const row = document.createElement("article");
+    row.className = "history-row";
+
+    const main = document.createElement("div");
+    main.className = "history-main";
+
+    const target = document.createElement("strong");
+    target.className = "history-target";
+    target.textContent = text(scan.target, "Unknown target");
+
+    const meta = document.createElement("div");
+    meta.className = "history-meta";
+    const medium = scan.risk_summary?.Medium ?? 0;
+    const high = scan.risk_summary?.High ?? 0;
+    const critical = scan.risk_summary?.Critical ?? 0;
+    meta.textContent = `${formatDate(scan.generated_at)} · ${scan.total_findings ?? 0} findings · C ${critical} / H ${high} / M ${medium} · AI ${scan.ai_enriched ?? 0}`;
+
+    main.append(target, meta);
+
+    const actions = document.createElement("div");
+    actions.className = "history-actions";
+
+    if (scan.downloads?.html) {
+      const html = document.createElement("a");
+      html.className = "download-link";
+      html.href = scan.downloads.html;
+      html.download = "";
+      html.textContent = "HTML";
+      actions.appendChild(html);
+    }
+
+    if (scan.downloads?.json) {
+      const json = document.createElement("a");
+      json.className = "download-link secondary";
+      json.href = scan.downloads.json;
+      json.download = "";
+      json.textContent = "JSON";
+      actions.appendChild(json);
+    }
+
+    row.append(main, actions);
+    historyList.appendChild(row);
+  });
+}
+
+async function loadHistory() {
+  refreshHistoryButton.disabled = true;
+
+  try {
+    const response = await fetch("/api/scans/history?limit=10");
+    if (!response.ok) throw new Error(`History failed with HTTP ${response.status}.`);
+    const body = await response.json();
+    renderHistory(body.scans);
+  } catch (error) {
+    historyList.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = error instanceof Error ? error.message : "Unable to load scan history.";
+    historyList.appendChild(empty);
+  } finally {
+    refreshHistoryButton.disabled = false;
+  }
+}
+
 async function scanTarget(target, useAi) {
   const response = await fetch("/api/scans", {
     method: "POST",
@@ -200,9 +285,13 @@ form.addEventListener("submit", async (event) => {
   try {
     const result = await scanTarget(target, useAi);
     renderResults(result);
+    await loadHistory();
   } catch (error) {
     showError(error instanceof Error ? error.message : "Scan failed.");
   } finally {
     setLoading(false, useAi);
   }
 });
+
+refreshHistoryButton.addEventListener("click", loadHistory);
+loadHistory();
