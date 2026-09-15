@@ -121,6 +121,53 @@ class TestWebHistory(unittest.TestCase):
             f"/api/scans/{second_id}/report.html",
         )
 
+    def test_delete_saved_scan_removes_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            scan_id = uuid4()
+            scan_dir = root / str(scan_id)
+            scan_dir.mkdir()
+            (scan_dir / "report.json").write_text(
+                "{}",
+                encoding="utf-8",
+            )
+            (scan_dir / "report.html").write_text(
+                "<html></html>",
+                encoding="utf-8",
+            )
+
+            with patch(
+                "vulnscanner.web_api.REPORTS_DIR",
+                root,
+            ):
+                response = client.delete(
+                    f"/api/scans/{scan_id}"
+                )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response.json(),
+                {
+                    "status": "deleted",
+                    "scan_id": str(scan_id),
+                },
+            )
+            self.assertFalse(scan_dir.exists())
+
+    def test_delete_unknown_saved_scan_returns_404(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scan_id = uuid4()
+
+            with patch(
+                "vulnscanner.web_api.REPORTS_DIR",
+                Path(tmp),
+            ):
+                response = client.delete(
+                    f"/api/scans/{scan_id}"
+                )
+
+        self.assertEqual(response.status_code, 404)
+
     def test_history_limit_validation(self):
         response = client.get(
             "/api/scans/history?limit=0"
