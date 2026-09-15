@@ -1,12 +1,17 @@
 import json
+import os
+import shutil
+import time
+from collections import defaultdict, deque
 from dataclasses import asdict
 from pathlib import Path
+from threading import Lock
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from vulnscanner.http_client import HttpClientError
 from vulnscanner.scanner import ScanOptions, run_scan
@@ -17,6 +22,22 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 STATIC_DIR = WEB_DIR / "static"
 INDEX_FILE = WEB_DIR / "index.html"
 REPORTS_DIR = Path.cwd() / "reports" / "web"
+
+MAX_SCAN_REQUEST_BYTES = int(
+    os.getenv("WEB_MAX_REQUEST_BYTES", "8192")
+)
+SCAN_RATE_LIMIT = int(
+    os.getenv("WEB_SCAN_RATE_LIMIT", "30")
+)
+SCAN_RATE_WINDOW_SECONDS = int(
+    os.getenv("WEB_SCAN_RATE_WINDOW_SECONDS", "60")
+)
+REPORT_RETENTION = int(
+    os.getenv("WEB_REPORT_RETENTION", "50")
+)
+
+_RATE_LIMIT_STATE: dict[str, deque[float]] = defaultdict(deque)
+_RATE_LIMIT_LOCK = Lock()
 
 
 app = FastAPI(
@@ -32,11 +53,119 @@ app.mount(
 
 
 class ScanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     target: str = Field(
         min_length=8,
         max_length=2048,
     )
     ai: bool = False
+
+
+def _apply_security_headers(response: Response) -> Response:
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=()"
+    )
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "object-src 'none'; "
+        "base-uri 'none'; "
+        "frame-ancestors 'none'"
+    )
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    return response
+
+
+def _rate_limit_exceeded(client_key: str) -> bool:
+    now = time.monotonic()
+    cutoff = now - SCAN_RATE_WINDOW_SECONDS
+
+    with _RATE_LIMIT_LOCK:
+        attempts = _RATE_LIMIT_STATE[client_key]
+
+        while attempts and attempts[0] <= cutoff:
+            attempts.popleft()
+
+        if len(attempts) >= SCAN_RATE_LIMIT:
+            return True
+
+        attempts.append(now)
+        return False
+
+
+def _cleanup_old_reports() -> None:
+    if REPORT_RETENTION <= 0 or not REPORTS_DIR.is_dir():
+        return
+
+    scan_dirs = [
+        path
+        for path in REPORTS_DIR.iterdir()
+        if path.is_dir()
+    ]
+
+    scan_dirs.sort(
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+
+    for old_dir in scan_dirs[REPORT_RETENTION:]:
+        shutil.rmtree(old_dir, ignore_errors=True)
+
+
+@app.middleware("http")
+async def web_security_middleware(
+    request: Request,
+    call_next,
+) -> Response:
+    if request.method == "POST" and request.url.path == "/api/scans":
+        content_length = request.headers.get("content-length")
+
+        if content_length is not None:
+            try:
+                request_size = int(content_length)
+            except ValueError:
+                request_size = MAX_SCAN_REQUEST_BYTES + 1
+
+            if request_size > MAX_SCAN_REQUEST_BYTES:
+                return _apply_security_headers(
+                    JSONResponse(
+                        status_code=413,
+                        content={
+                            "detail": "Scan request body is too large"
+                        },
+                    )
+                )
+
+        client_key = (
+            request.client.host
+            if request.client is not None
+            else "unknown"
+        )
+
+        if _rate_limit_exceeded(client_key):
+            response = JSONResponse(
+                status_code=429,
+                content={
+                    "detail": "Too many scan requests. Try again shortly."
+                },
+            )
+            response.headers["Retry-After"] = str(
+                SCAN_RATE_WINDOW_SECONDS
+            )
+            return _apply_security_headers(response)
+
+    response = await call_next(request)
+
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+
+    return _apply_security_headers(response)
 
 
 def _report_path(scan_id: UUID, filename: str) -> Path:
@@ -186,6 +315,9 @@ def create_scan(request: ScanRequest) -> dict:
             status_code=502,
             detail=str(exc),
         ) from exc
+
+    if html_path.exists() or json_path.exists():
+        _cleanup_old_reports()
 
     return {
         "status": "completed",
