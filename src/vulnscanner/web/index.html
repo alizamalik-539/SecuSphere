@@ -6,6 +6,7 @@
   <meta name="description" content="AI-assisted passive web security scanner dashboard">
   <title>AI Web Vulnerability Scanner</title>
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/ai.css">
 </head>
 <body>
   <div class="page-shell">
@@ -34,16 +35,7 @@
         <form id="scan-form" class="scan-panel" novalidate>
           <label for="target">Target URL</label>
           <div class="input-row">
-            <input
-              id="target"
-              name="target"
-              type="url"
-              inputmode="url"
-              autocomplete="url"
-              placeholder="https://example.com"
-              maxlength="2048"
-              required
-            >
+            <input id="target" name="target" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com" maxlength="2048" required>
             <button id="scan-button" type="submit">
               <span class="button-label">Scan Website</span>
               <span class="spinner" aria-hidden="true"></span>
@@ -60,9 +52,7 @@
           </label>
 
           <p class="safety-note">
-            Public HTTP(S) targets only. Private, loopback, link-local, and
-            reserved addresses are blocked by the web scanner. AI never decides
-            whether a vulnerability exists and does not change Risk Scores.
+            Public HTTP(S) targets only. Private, loopback, link-local, and reserved addresses are blocked by the web scanner. AI never decides whether a vulnerability exists and does not change Risk Scores.
           </p>
         </form>
       </section>
