@@ -1,0 +1,18 @@
+services:
+  scanner-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-web-vulnerability-scanner
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      OLLAMA_URL: "http://host.docker.internal:11434/api/chat"
+      OLLAMA_MODEL: "qwen3.5:4b"
+      WEB_MAX_REQUEST_BYTES: "8192"
+      WEB_SCAN_RATE_LIMIT: "30"
+      WEB_SCAN_RATE_WINDOW_SECONDS: "60"
+      WEB_REPORT_RETENTION: "50"
+    volumes:
+      - ./reports:/app/reports
