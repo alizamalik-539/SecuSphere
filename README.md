@@ -2,13 +2,17 @@
 
 [![Tests](https://github.com/Akhyame/ai-web-vulnerability-scanner/actions/workflows/tests.yml/badge.svg)](https://github.com/Akhyame/ai-web-vulnerability-scanner/actions/workflows/tests.yml)
 
-An AI-assisted Python web vulnerability scanner for controlled security assessment, risk scoring, remediation guidance, and structured reporting.
+An AI-assisted Python web vulnerability scanner for controlled security assessment, deterministic risk scoring, remediation guidance, structured reporting, and browser-based passive scanning.
 
-The project combines deterministic security checks with optional local AI enrichment while keeping vulnerability detection separate from AI-generated explanations.
+The project keeps vulnerability detection deterministic and uses local AI only to explain eligible findings and improve remediation guidance.
 
-## Features
+## Highlights
 
-- URL validation and basic reconnaissance
+- Browser-based Web Scanner MVP
+- FastAPI backend and responsive dashboard
+- Passive scanning for public HTTP(S) targets
+- SSRF-oriented target validation and redirect revalidation
+- URL validation and reconnaissance
 - HTTP metadata analysis
 - Security header checks
 - Cookie security checks
@@ -21,16 +25,45 @@ The project combines deterministic security checks with optional local AI enrich
 - Optional local AI analysis with Ollama
 - Secure HTML security reports
 - Machine-readable JSON export
+- Recent scan history
+- Delete saved scans from the dashboard
+- Docker and Docker Compose support
 - CLI scan summary
 - CI/CD-friendly risk threshold gate
 - Automated test suite with GitHub Actions
 
+## Web MVP
+
+The Web MVP provides a browser interface for passive public-target scanning.
+
+Open the dashboard at:
+
+```text
+http://localhost:8000
+```
+
+The dashboard supports:
+
+- target URL input
+- passive scan execution
+- optional AI-assisted analysis
+- risk summary cards
+- reconnaissance data
+- detailed findings and evidence
+- HTML report download
+- JSON report download
+- recent scan history
+- deletion of saved scans
+
+Active SQL injection and reflected XSS checks are intentionally not exposed through the Web API.
+
 ## Security Model
 
-The scanner separates deterministic vulnerability detection from AI-assisted analysis.
-
-~~~text
+```text
 Target
+  |
+  v
+Target Validation
   |
   v
 Reconnaissance
@@ -45,17 +78,34 @@ Findings + Risk Scoring
   |
   v
 HTML / JSON Reporting
-~~~
+```
 
 The AI component does not decide whether a vulnerability exists and cannot modify severity, confidence, CWE, Risk Score, or vulnerability status.
 
 AI is used only to provide finding explanations, potential impact context, and remediation guidance.
 
-## Safety Controls
+AI enrichment is limited to eligible Medium, High, and Critical findings.
 
-Active vulnerability checks are intentionally restricted.
+## Web Security Controls
 
-SQL injection and reflected XSS checks require the --active-lab option and are accepted only for localhost or 127.0.0.1.
+The Web MVP includes defensive controls intended for a local/demo SaaS-style interface:
+
+- public HTTP(S) targets only
+- rejection of private, loopback, link-local, multicast, reserved, and unspecified target addresses
+- rejection of mixed public/private DNS resolutions
+- redirect target revalidation
+- request body size limit
+- per-client in-memory scan rate limiting
+- security response headers
+- API cache disabling
+- saved-report retention limit
+- strict request model with unknown-field rejection
+
+These controls improve the safety of the MVP, but this project is not presented as a production multi-tenant scanner. A production deployment would require stronger outbound network isolation, authentication, authorization, persistent rate limiting, and additional operational controls.
+
+## Active-Check Safety Controls
+
+SQL injection and reflected XSS checks require the `--active-lab` option and are accepted only for `localhost` or `127.0.0.1`.
 
 External targets are rejected by the active-check guard.
 
@@ -63,7 +113,7 @@ The active checks are designed for intentionally vulnerable local labs such as D
 
 ## Project Architecture
 
-~~~text
+```text
 src/
 `-- vulnscanner/
     |-- ai/
@@ -78,6 +128,12 @@ src/
     |-- reporting/
     |   |-- html_report.py
     |   `-- json_report.py
+    |-- web/
+    |   |-- index.html
+    |   `-- static/
+    |       |-- app.css
+    |       |-- app.js
+    |       `-- ai.css
     |-- directory_enum.py
     |-- dvwa_auth.py
     |-- http_client.py
@@ -86,93 +142,142 @@ src/
     |-- recon.py
     |-- risk.py
     |-- risk_gate.py
+    |-- scanner.py
     |-- tls.py
-    `-- url_utils.py
-~~~
+    |-- url_utils.py
+    |-- web_api.py
+    |-- web_http.py
+    `-- web_target.py
+```
+
+Repository-level Web MVP files include:
+
+```text
+Dockerfile
+compose.yaml
+pyproject.toml
+.dockerignore
+```
 
 ## Requirements
 
 - Python 3.12+
 - pip
+- Optional: Docker Desktop / Docker Engine
 - Optional: Ollama for local AI enrichment
 - Optional: DVWA or another explicitly authorized local lab for active testing
 
-## Installation
+## Local Python Installation
 
 Clone the repository:
 
-~~~bash
+```bash
 git clone https://github.com/Akhyame/ai-web-vulnerability-scanner.git
 cd ai-web-vulnerability-scanner
-~~~
+```
 
-Create a virtual environment:
+Create and activate a virtual environment.
 
 ### Windows PowerShell
 
-~~~powershell
+```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-$env:PYTHONPATH="src"
-~~~
+```
 
 ### Linux / macOS
 
-~~~bash
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
-export PYTHONPATH=src
-~~~
+```
 
-Install dependencies:
+Install dependencies and the package in editable mode:
 
-~~~bash
+```bash
 python -m pip install -r requirements.txt
-~~~
+python -m pip install -e .
+```
 
-## Basic Usage
+## Docker Web MVP
+
+Build and start the web scanner:
+
+```bash
+docker compose build
+docker compose up -d
+```
+
+Open:
+
+```text
+http://localhost:8000
+```
+
+Check container health:
+
+```bash
+docker compose ps
+docker inspect --format='{{json .State.Health}}' ai-web-vulnerability-scanner
+```
+
+The Compose configuration publishes port `8000` and persists generated reports under the local `reports/` directory.
+
+### Local Ollama with Docker
+
+The container is configured to reach a host Ollama instance through:
+
+```text
+http://host.docker.internal:11434/api/chat
+```
+
+The default configured model is:
+
+```text
+qwen3.5:4b
+```
+
+Ollama must be running on the host if AI-assisted analysis is enabled.
+
+## CLI Usage
 
 Run a basic scan:
 
-~~~bash
+```bash
 python -m vulnscanner.main https://example.com
-~~~
+```
 
 Show all CLI options:
 
-~~~bash
+```bash
 python -m vulnscanner.main --help
-~~~
+```
 
 Run controlled directory enumeration:
 
-~~~bash
+```bash
 python -m vulnscanner.main http://localhost:4280 --enumerate
-~~~
+```
 
 Run controlled active checks against the local lab:
 
-~~~bash
+```bash
 python -m vulnscanner.main http://localhost:4280 --active-lab
-~~~
+```
 
 ## Local AI Enrichment
 
-The scanner supports optional local AI analysis through Ollama.
+Pull the local model:
 
-Example:
-
-~~~bash
+```bash
 ollama pull qwen3.5:4b
-~~~
+```
 
-Run the scanner with AI enrichment:
+Run the CLI with AI enrichment:
 
-~~~bash
+```bash
 python -m vulnscanner.main http://localhost:4280 --active-lab --ai
-~~~
-
-AI enrichment is applied only to eligible Medium, High, and Critical findings.
+```
 
 The scanner continues to operate if the local AI service is unavailable.
 
@@ -180,95 +285,86 @@ The scanner continues to operate if the local AI service is unavailable.
 
 Generate an HTML report:
 
-~~~bash
+```bash
 python -m vulnscanner.main http://localhost:4280 --active-lab --report reports/scan.html
-~~~
+```
 
 Generate a JSON report:
 
-~~~bash
+```bash
 python -m vulnscanner.main http://localhost:4280 --active-lab --json reports/scan.json
-~~~
+```
 
-## Full Scan Example
-
-Run all implemented modules together:
-
-~~~bash
-python -m vulnscanner.main http://localhost:4280 --enumerate --active-lab --ai --report reports/final.html --json reports/final.json
-~~~
+The Web MVP generates both report formats automatically for each saved scan.
 
 ## Risk Gate
 
 The scanner can return a non-zero exit code when a finding meets or exceeds a selected risk threshold.
 
-Example:
-
-~~~bash
+```bash
 python -m vulnscanner.main http://localhost:4280 --active-lab --fail-on-risk high
-~~~
+```
 
 Available thresholds:
 
-~~~text
+```text
 informational
 low
 medium
 high
 critical
-~~~
+```
 
-When the threshold is met, the scanner returns exit code 3.
-
-This makes the scanner suitable for CI/CD security gates.
+When the threshold is met, the scanner returns exit code `3`.
 
 ## Risk Scoring
 
-The project uses a custom deterministic Risk Score.
-
-It is not CVSS.
+The project uses a custom deterministic Risk Score. It is not CVSS.
 
 Risk scoring combines finding severity and detection confidence.
 
 Example:
 
-~~~text
+```text
 Potential SQL Injection
 Severity: High
 Confidence: High
 Risk Score: 8.0
 Risk Label: High
-~~~
+```
 
 ## Automated Testing
 
 Run the complete test suite:
 
-~~~bash
+```bash
 python -m unittest discover -s tests -v
-~~~
+```
 
 Current validation:
 
-~~~text
-50 automated tests
-~~~
+```text
+84 automated tests
+84 passed
+```
 
-The test suite covers URL validation, HTTP security checks, cookie security, TLS analysis, directory enumeration, SQL injection detection, reflected XSS detection, local-target guards, AI handling, HTML reporting, JSON reporting, risk scoring, and risk thresholds.
+The suite covers core scanning logic, active-lab guards, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, Web API behavior, downloads, history, scan deletion, target validation, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
 
 ## Continuous Integration
 
-GitHub Actions automatically runs the test suite on pushes to main and pull requests targeting main.
+GitHub Actions runs the automated test suite on pushes to `main`, pushes to `feat/web-mvp`, and pull requests targeting `main`.
 
-The CI environment uses Python 3.12 on Ubuntu.
+The CI environment uses Python 3.12 on Ubuntu and installs the package with editable `src/`-layout packaging.
+
+The final Web MVP validation run completed successfully in GitHub Actions.
 
 ## Validated Local Lab
 
 The scanner was validated against a local DVWA environment.
 
-A complete validation run produced:
+A complete CLI validation run produced:
 
-~~~text
+```text
 Total findings: 12
 Critical: 0
 High: 1
@@ -276,9 +372,27 @@ Medium: 3
 Low: 6
 Informational: 2
 AI enriched: 4
-~~~
+```
 
 The validation covered reconnaissance, HTTP analysis, directory enumeration, controlled SQL injection detection, controlled reflected XSS detection, deterministic risk scoring, local AI enrichment, HTML reporting, JSON reporting, and risk-gate evaluation.
+
+## Final Web MVP Validation
+
+The v1.1.0 Web MVP was validated with:
+
+```text
+84/84 automated tests passing
+Docker container healthy
+Healthcheck failing streak: 0
+Web UI available on port 8000
+HTML and JSON report downloads working
+Recent scan history working
+Saved scan deletion working
+Local AI enrichment working
+Private/loopback target blocking covered
+Unreachable target handling covered
+GitHub Actions passing
+```
 
 ## Current Scope
 
@@ -294,6 +408,6 @@ Unauthorized security testing may violate laws, contracts, or organizational pol
 
 ## Project Status
 
-Core implementation complete.
+**v1.1.0 Web MVP: complete and validated.**
 
-Current capabilities include deterministic scanning, optional local AI enrichment, structured HTML and JSON reporting, automated testing, GitHub Actions CI, and CI/CD-compatible risk gating.
+Current capabilities include deterministic scanning, a browser-based passive scanning interface, optional local AI enrichment, structured HTML and JSON reporting, scan history, Docker deployment, automated testing, GitHub Actions CI, and CI/CD-compatible risk gating.
