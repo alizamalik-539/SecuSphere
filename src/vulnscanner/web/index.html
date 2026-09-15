@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AI-assisted passive web security scanner dashboard">
   <title>AI Web Vulnerability Scanner</title>
-  <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/ai.css">
+  <link rel="stylesheet" href="/static/app.css?v=3">
+  <link rel="stylesheet" href="/static/ai.css?v=3">
 </head>
 <body>
   <div class="page-shell">
@@ -43,11 +43,11 @@
           </div>
 
           <label class="ai-toggle" for="ai-enabled">
-            <input id="ai-enabled" type="checkbox">
+            <input id="ai-enabled" type="checkbox" checked>
             <span class="toggle-track" aria-hidden="true"><span></span></span>
             <span>
               <strong>AI-assisted analysis</strong>
-              <small>Use local Ollama to explain eligible Medium, High, and Critical findings.</small>
+              <small>Enabled by default. Local Ollama explains eligible Medium, High, and Critical findings.</small>
             </span>
           </label>
 
@@ -117,6 +117,6 @@
     </footer>
   </div>
 
-  <script src="/static/app.js" defer></script>
+  <script src="/static/app.js?v=3" defer></script>
 </body>
 </html>
