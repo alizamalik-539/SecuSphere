@@ -172,6 +172,10 @@ def _report_path(scan_id: UUID, filename: str) -> Path:
     return REPORTS_DIR / str(scan_id) / filename
 
 
+def _scan_dir(scan_id: UUID) -> Path:
+    return REPORTS_DIR / str(scan_id)
+
+
 def _download_report(
     scan_id: UUID,
     filename: str,
@@ -283,6 +287,30 @@ def scan_history(
 
     return {
         "scans": items[:limit],
+    }
+
+
+@app.delete("/api/scans/{scan_id}")
+def delete_scan(scan_id: UUID) -> dict[str, str]:
+    scan_dir = _scan_dir(scan_id)
+
+    if not scan_dir.is_dir():
+        raise HTTPException(
+            status_code=404,
+            detail="Saved scan not found",
+        )
+
+    try:
+        shutil.rmtree(scan_dir)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to delete saved scan",
+        ) from exc
+
+    return {
+        "status": "deleted",
+        "scan_id": str(scan_id),
     }
 
 
