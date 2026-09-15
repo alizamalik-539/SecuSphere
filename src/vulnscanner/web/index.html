@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AI-assisted passive web security scanner dashboard">
   <title>AI Web Vulnerability Scanner</title>
-  <link rel="stylesheet" href="/static/app.css?v=3">
-  <link rel="stylesheet" href="/static/ai.css?v=3">
+  <link rel="stylesheet" href="/static/app.css?v=4">
+  <link rel="stylesheet" href="/static/ai.css?v=4">
 </head>
 <body>
   <div class="page-shell">
@@ -109,6 +109,19 @@
           </section>
         </div>
       </section>
+
+      <section class="panel history-panel" aria-labelledby="history-title">
+        <div class="panel-heading">
+          <div>
+            <h3 id="history-title">Recent Scans</h3>
+            <span>Saved locally from generated scan reports</span>
+          </div>
+          <button id="refresh-history" class="history-refresh" type="button">Refresh</button>
+        </div>
+        <div id="history-list" class="history-list" aria-live="polite">
+          <div class="empty-state">Loading scan history...</div>
+        </div>
+      </section>
     </main>
 
     <footer>
@@ -117,6 +130,6 @@
     </footer>
   </div>
 
-  <script src="/static/app.js?v=3" defer></script>
+  <script src="/static/app.js?v=4" defer></script>
 </body>
 </html>
