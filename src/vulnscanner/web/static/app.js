@@ -178,6 +178,25 @@ function formatDate(value) {
   return date.toLocaleString();
 }
 
+async function deleteSavedScan(scan) {
+  const confirmed = window.confirm(
+    `Delete saved scan for ${text(scan.target, "this target")}?\n\nThis will permanently remove its saved HTML and JSON reports.`
+  );
+
+  if (!confirmed) return;
+
+  const response = await fetch(`/api/scans/${scan.scan_id}`, {
+    method: "DELETE",
+  });
+
+  let body = null;
+  try { body = await response.json(); } catch { body = null; }
+
+  if (!response.ok) {
+    throw new Error(body?.detail || `Delete failed with HTTP ${response.status}.`);
+  }
+}
+
 function renderHistory(scans) {
   historyList.replaceChildren();
 
@@ -229,6 +248,23 @@ function renderHistory(scans) {
       json.textContent = "JSON";
       actions.appendChild(json);
     }
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "history-delete";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", async () => {
+      deleteButton.disabled = true;
+      try {
+        await deleteSavedScan(scan);
+        await loadHistory();
+      } catch (error) {
+        showError(error instanceof Error ? error.message : "Unable to delete saved scan.");
+      } finally {
+        deleteButton.disabled = false;
+      }
+    });
+    actions.appendChild(deleteButton);
 
     row.append(main, actions);
     historyList.appendChild(row);
