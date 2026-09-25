@@ -31,6 +31,45 @@ class TestNucleiParser(unittest.TestCase):
         self.assertEqual(result.extracted_results, ["8.5.10"])
         self.assertEqual(result.cwe_ids, ["CWE-200"])
 
+    def test_parse_rich_metadata(self):
+        line = json.dumps(
+            {
+                "template-id": "example-cve",
+                "template-url": "https://example.test/template",
+                "info": {
+                    "name": "Example CVE",
+                    "severity": "high",
+                    "description": "Example description",
+                    "remediation": "Apply the vendor patch.",
+                    "classification": {
+                        "cwe-id": ["CWE-89"],
+                        "cve-id": ["CVE-2026-12345"],
+                    },
+                },
+                "url": "http://127.0.0.1/",
+                "matched-at": "http://127.0.0.1/vulnerable",
+            }
+        )
+
+        result = parse_nuclei_line(line)
+
+        self.assertEqual(
+            result.cve_ids,
+            ["CVE-2026-12345"],
+        )
+        self.assertEqual(
+            result.description,
+            "Example description",
+        )
+        self.assertEqual(
+            result.remediation,
+            "Apply the vendor patch.",
+        )
+        self.assertEqual(
+            result.template_url,
+            "https://example.test/template",
+        )
+
     def test_missing_optional_fields(self):
         line = json.dumps(
             {
@@ -112,6 +151,46 @@ class TestNucleiFindingConversion(unittest.TestCase):
         self.assertEqual(finding.category, "Nuclei")
         self.assertIn("example-template", finding.evidence)
         self.assertIn("example", finding.evidence)
+
+    def test_rich_metadata_is_preserved_in_finding(self):
+        from vulnscanner.nuclei import nuclei_result_to_finding
+
+        result = NucleiResult(
+            template_id="example-cve",
+            name="Example CVE",
+            severity="high",
+            url="http://127.0.0.1/",
+            matched_at="http://127.0.0.1/vulnerable",
+            extracted_results=[],
+            cwe_ids=["CWE-89"],
+            cve_ids=["CVE-2026-12345"],
+            description="Example description",
+            remediation="Apply the vendor patch.",
+            template_url="https://example.test/template",
+        )
+
+        finding = nuclei_result_to_finding(result)
+
+        self.assertEqual(
+            finding.url,
+            "http://127.0.0.1/vulnerable",
+        )
+        self.assertEqual(
+            finding.cve,
+            "CVE-2026-12345",
+        )
+        self.assertEqual(
+            finding.description,
+            "Example description",
+        )
+        self.assertEqual(
+            finding.remediation,
+            "Apply the vendor patch.",
+        )
+        self.assertIn(
+            "https://example.test/template",
+            finding.evidence,
+        )
 
     def test_info_severity_mapping(self):
         from vulnscanner.nuclei import nuclei_result_to_finding

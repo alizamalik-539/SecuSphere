@@ -16,6 +16,8 @@ def _serialize_finding(
         "severity": finding.severity,
         "confidence": finding.confidence,
         "cwe": finding.cwe,
+        "cve": finding.cve,
+        "description": finding.description,
         "owasp_top10": finding.owasp_top10,
         "risk_score": finding.risk_score,
         "risk_label": finding.risk_label,
@@ -66,7 +68,7 @@ def generate_json_report(
             risk_summary[finding.risk_label] += 1
 
     payload = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "scanner": "AI Web Vulnerability Scanner",
         "target": target,
         "generated_at": datetime.now(

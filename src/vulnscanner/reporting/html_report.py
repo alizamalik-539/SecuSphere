@@ -142,6 +142,11 @@ def generate_html_report(
                     </div>
 
                     <div>
+                        <strong>CVE:</strong>
+                        {_safe(finding.cve)}
+                    </div>
+
+                    <div>
                         <strong>OWASP Top 10:</strong>
                         {_safe(finding.owasp_top10)}
                     </div>
@@ -156,6 +161,9 @@ def generate_html_report(
                         {_safe(finding.url)}
                     </div>
                 </div>
+
+                <h4>Description</h4>
+                <p>{_safe(finding.description)}</p>
 
                 <h4>Evidence</h4>
                 <pre>{_safe(finding.evidence)}</pre>
