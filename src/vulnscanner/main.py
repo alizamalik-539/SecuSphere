@@ -12,6 +12,11 @@ from vulnscanner.checks.sqli import check_dvwa_sqli
 from vulnscanner.checks.xss import check_dvwa_reflected_xss
 from vulnscanner.directory_enum import enumerate_directories
 from vulnscanner.dvwa_auth import DVWAAuthError, login_dvwa
+from vulnscanner.nuclei import (
+    NucleiExecutionError,
+    get_docker_container_ip,
+    run_nuclei_docker,
+)
 from vulnscanner.http_client import (
     HttpClient,
     HttpClientError,
@@ -55,6 +60,15 @@ def parse_args():
         help=(
             "Run controlled SQLi and reflected XSS checks "
             "against the local DVWA lab only"
+        ),
+    )
+
+    parser.add_argument(
+        "--nuclei-lab",
+        action="store_true",
+        help=(
+            "Run selected Nuclei checks against "
+            "the local DVWA lab only"
         ),
     )
 
@@ -209,6 +223,36 @@ def main() -> int:
             finally:
                 client.close()
 
+    nuclei_findings = []
+    nuclei_error = None
+
+    if args.nuclei_lab:
+        parsed_target = urlparse(target)
+
+        if parsed_target.hostname not in {
+            "localhost",
+            "127.0.0.1",
+        }:
+            nuclei_error = (
+                "Nuclei lab checks are restricted to the local DVWA lab"
+            )
+        else:
+            try:
+                dvwa_ip = get_docker_container_ip()
+                nuclei_path = parsed_target.path or "/"
+                nuclei_target = f"http://{dvwa_ip}{nuclei_path}"
+
+                nuclei_findings = run_nuclei_docker(
+                    target_url=nuclei_target,
+                    template_path="http/technologies/php-detect.yaml",
+                    docker_network="dvwa_dvwa",
+                )
+
+                findings.extend(nuclei_findings)
+
+            except NucleiExecutionError as exc:
+                nuclei_error = str(exc)
+
     apply_risk_scores(findings)
 
     ai_enriched_count = 0
@@ -317,6 +361,17 @@ def main() -> int:
             print(
                 f"Active findings added: "
                 f"{len(active_findings)}"
+            )
+
+    if args.nuclei_lab:
+        print("\n=== Nuclei Local Lab ===")
+
+        if nuclei_error:
+            print(f"Error: {nuclei_error}")
+        else:
+            print(
+                f"Nuclei findings added: "
+                f"{len(nuclei_findings)}"
             )
 
     print("\n=== Security Findings ===")

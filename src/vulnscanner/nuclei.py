@@ -1,0 +1,216 @@
+﻿import json
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from vulnscanner.models import Finding
+
+
+@dataclass(slots=True)
+class NucleiResult:
+    template_id: str
+    name: str
+    severity: str
+    url: str
+    matched_at: str
+    extracted_results: list[str]
+    cwe_ids: list[str]
+
+
+class NucleiExecutionError(RuntimeError):
+    pass
+
+
+NUCLEI_SEVERITY_MAP = {
+    "info": "Informational",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical",
+}
+
+
+def parse_nuclei_line(line: str) -> NucleiResult:
+    data = json.loads(line)
+
+    info = data.get("info", {})
+    classification = info.get("classification", {})
+
+    cwe_ids = classification.get("cwe-id") or []
+
+    if isinstance(cwe_ids, str):
+        cwe_ids = [cwe_ids]
+
+    return NucleiResult(
+        template_id=data.get("template-id", ""),
+        name=info.get("name", ""),
+        severity=info.get("severity", "info"),
+        url=data.get("url", ""),
+        matched_at=data.get("matched-at", ""),
+        extracted_results=data.get("extracted-results") or [],
+        cwe_ids=cwe_ids,
+    )
+
+
+def parse_nuclei_output(output: str) -> list[NucleiResult]:
+    results: list[NucleiResult] = []
+
+    for line in output.splitlines():
+        line = line.strip()
+
+        if not line:
+            continue
+
+        results.append(parse_nuclei_line(line))
+
+    return results
+
+
+def nuclei_result_to_finding(result: NucleiResult) -> Finding:
+    severity = NUCLEI_SEVERITY_MAP.get(
+        result.severity.lower(),
+        "Informational",
+    )
+
+    evidence_parts = [
+        f"Nuclei template {result.template_id} matched",
+    ]
+
+    if result.matched_at:
+        evidence_parts.append(f"at {result.matched_at}")
+
+    if result.extracted_results:
+        evidence_parts.append(
+            "extracted: " + ", ".join(result.extracted_results)
+        )
+
+    return Finding(
+        title=result.name or result.template_id,
+        url=result.url or result.matched_at,
+        severity=severity,
+        confidence="Medium",
+        evidence="; ".join(evidence_parts),
+        remediation=(
+            "Review the condition identified by the Nuclei template "
+            "and apply the appropriate security remediation."
+        ),
+        cwe=", ".join(result.cwe_ids) if result.cwe_ids else None,
+        category="Nuclei",
+    )
+
+
+def run_nuclei_docker(
+    target_url: str,
+    template_path: str,
+    docker_network: str | None = None,
+    templates_host_dir: str | Path | None = None,
+    timeout_seconds: int = 30,
+) -> list[Finding]:
+    if templates_host_dir is None:
+        templates_host_dir = Path.home() / "Tools" / "nuclei-templates"
+
+    templates_host_dir = Path(templates_host_dir).expanduser().resolve()
+
+    if not templates_host_dir.exists():
+        raise NucleiExecutionError(
+            f"Nuclei templates directory not found: {templates_host_dir}"
+        )
+
+    command = [
+        "docker",
+        "run",
+        "--rm",
+    ]
+
+    if docker_network:
+        command.extend(["--network", docker_network])
+
+    command.extend(
+        [
+            "-v",
+            f"{templates_host_dir}:/root/nuclei-templates:ro",
+            "projectdiscovery/nuclei:latest",
+            "-duc",
+            "-u",
+            target_url,
+            "-t",
+            f"/root/nuclei-templates/{template_path}",
+            "-timeout",
+            "3",
+            "-retries",
+            "0",
+            "-j",
+            "-or",
+            "-ot",
+            "-silent",
+        ]
+    )
+
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise NucleiExecutionError("Nuclei scan timed out") from exc
+    except OSError as exc:
+        raise NucleiExecutionError(
+            "Unable to start Docker/Nuclei"
+        ) from exc
+
+    if completed.returncode != 0:
+        error = completed.stderr.strip() or "Unknown Nuclei error"
+        raise NucleiExecutionError(error)
+
+    results = parse_nuclei_output(completed.stdout)
+
+    return [
+        nuclei_result_to_finding(result)
+        for result in results
+    ]
+
+
+def get_docker_container_ip(
+    container_name: str = "dvwa-dvwa-1",
+    network: str = "dvwa_dvwa",
+) -> str:
+    try:
+        completed = subprocess.run(
+            ["docker", "inspect", container_name],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise NucleiExecutionError(
+            "Docker inspect timed out"
+        ) from exc
+    except OSError as exc:
+        raise NucleiExecutionError(
+            "Unable to inspect Docker container"
+        ) from exc
+
+    if completed.returncode != 0:
+        error = completed.stderr.strip() or "Docker inspect failed"
+        raise NucleiExecutionError(error)
+
+    try:
+        data = json.loads(completed.stdout)
+        ip_address = (
+            data[0]["NetworkSettings"]["Networks"][network]["IPAddress"]
+        )
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+        raise NucleiExecutionError(
+            "Unable to resolve DVWA container IP"
+        ) from exc
+
+    if not ip_address:
+        raise NucleiExecutionError(
+            "DVWA container has no IP address"
+        )
+
+    return ip_address
