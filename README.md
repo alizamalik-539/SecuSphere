@@ -111,6 +111,8 @@ External targets are rejected by the active-check guard.
 
 The active checks are designed for intentionally vulnerable local labs such as DVWA.
 
+Nuclei integration is restricted to the local DVWA lab through the `--nuclei-lab` option. The allowlisted template set covers PHP detection, Apache detection, `robots.txt` discovery, and PHPinfo exposure detection.
+
 ## Project Architecture
 
 ```text
@@ -139,6 +141,7 @@ src/
     |-- http_client.py
     |-- main.py
     |-- models.py
+    |-- nuclei.py
     |-- recon.py
     |-- risk.py
     |-- risk_gate.py
@@ -166,6 +169,8 @@ pyproject.toml
 - Optional: Docker Desktop / Docker Engine
 - Optional: Ollama for local AI enrichment
 - Optional: DVWA or another explicitly authorized local lab for active testing
+- Optional: ProjectDiscovery Nuclei Docker image
+- Optional: official `nuclei-templates` repository under `~/Tools/nuclei-templates`
 
 ## Local Python Installation
 
@@ -263,6 +268,12 @@ Run controlled active checks against the local lab:
 
 ```bash
 python -m vulnscanner.main http://localhost:4280 --active-lab
+```
+
+Run selected Nuclei checks against local DVWA:
+
+```bash
+python -m vulnscanner.main http://localhost:4280/login.php --nuclei-lab
 ```
 
 ## Local AI Enrichment
@@ -381,7 +392,7 @@ The validation covered reconnaissance, HTTP analysis, directory enumeration, con
 The v1.1.0 Web MVP was validated with:
 
 ```text
-84/84 automated tests passing
+93/93 automated tests passing
 Docker container healthy
 Healthcheck failing streak: 0
 Web UI available on port 8000
