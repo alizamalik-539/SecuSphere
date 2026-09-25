@@ -21,6 +21,7 @@ The project keeps vulnerability detection deterministic and uses local AI only t
 - Local-lab SQL injection detection
 - Local-lab reflected XSS detection
 - CWE metadata
+- OWASP Top 10:2025 mapping
 - Custom deterministic Risk Score
 - Optional local AI analysis with Ollama
 - Secure HTML security reports
@@ -112,6 +113,8 @@ External targets are rejected by the active-check guard.
 The active checks are designed for intentionally vulnerable local labs such as DVWA.
 
 Nuclei integration is restricted to the local DVWA lab through the `--nuclei-lab` option. The allowlisted template set covers PHP detection, Apache detection, `robots.txt` discovery, and PHPinfo exposure detection.
+
+When available, Nuclei metadata is preserved in the unified Finding model, including CWE, CVE, description, remediation, matched endpoint, and template URL evidence.
 
 ## Project Architecture
 
@@ -308,6 +311,8 @@ python -m vulnscanner.main http://localhost:4280 --active-lab --json reports/sca
 
 The Web MVP generates both report formats automatically for each saved scan.
 
+Relevant findings can include CWE and OWASP Top 10:2025 mappings. Nuclei findings can additionally preserve CVE identifiers, descriptions, remediation guidance, matched endpoints, and template references when supplied by the template.
+
 ## Risk Gate
 
 The scanner can return a non-zero exit code when a finding meets or exceeds a selected risk threshold.
@@ -355,8 +360,8 @@ python -m unittest discover -s tests -v
 Current validation:
 
 ```text
-84 automated tests
-84 passed
+103 automated tests
+103 passed
 ```
 
 The suite covers core scanning logic, active-lab guards, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, Web API behavior, downloads, history, scan deletion, target validation, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
@@ -387,12 +392,12 @@ AI enriched: 4
 
 The validation covered reconnaissance, HTTP analysis, directory enumeration, controlled SQL injection detection, controlled reflected XSS detection, deterministic risk scoring, local AI enrichment, HTML reporting, JSON reporting, and risk-gate evaluation.
 
-## Final Web MVP Validation
+## Current Project Validation
 
-The v1.1.0 Web MVP was validated with:
+The current project state was validated with:
 
 ```text
-93/93 automated tests passing
+103/103 automated tests passing
 Docker container healthy
 Healthcheck failing streak: 0
 Web UI available on port 8000
