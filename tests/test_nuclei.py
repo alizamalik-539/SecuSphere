@@ -235,3 +235,42 @@ class TestDockerContainerIp(unittest.TestCase):
             ip_address = get_docker_container_ip()
 
         self.assertEqual(ip_address, "172.19.0.3")
+
+    def test_run_nuclei_docker_multiple_templates(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+
+        from vulnscanner.nuclei import run_nuclei_docker
+
+        completed = Mock(
+            returncode=0,
+            stdout="",
+            stderr="",
+        )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch(
+                "vulnscanner.nuclei.subprocess.run",
+                return_value=completed,
+            ) as mocked_run:
+                run_nuclei_docker(
+                    target_url="http://127.0.0.1/",
+                    template_path=[
+                        "http/technologies/php-detect.yaml",
+                        "http/miscellaneous/robots-txt-endpoint.yaml",
+                    ],
+                    templates_host_dir=Path(temp_dir),
+                )
+
+        command = mocked_run.call_args.args[0]
+
+        self.assertEqual(command.count("-t"), 2)
+        self.assertIn(
+            "/root/nuclei-templates/http/technologies/php-detect.yaml",
+            command,
+        )
+        self.assertIn(
+            "/root/nuclei-templates/http/miscellaneous/robots-txt-endpoint.yaml",
+            command,
+        )

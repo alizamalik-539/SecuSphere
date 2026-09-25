@@ -239,14 +239,33 @@ def main() -> int:
         else:
             try:
                 dvwa_ip = get_docker_container_ip()
-                nuclei_path = parsed_target.path or "/"
-                nuclei_target = f"http://{dvwa_ip}{nuclei_path}"
+                nuclei_target = f"http://{dvwa_ip}/"
 
                 nuclei_findings = run_nuclei_docker(
                     target_url=nuclei_target,
-                    template_path="http/technologies/php-detect.yaml",
+                    template_path=[
+                        "http/technologies/php-detect.yaml",
+                        "http/technologies/apache/apache-detect.yaml",
+                        "http/miscellaneous/robots-txt-endpoint.yaml",
+                        "http/exposures/configs/phpinfo-files.yaml",
+                    ],
                     docker_network="dvwa_dvwa",
                 )
+
+                internal_base = f"http://{dvwa_ip}"
+                public_base = (
+                    f"{parsed_target.scheme}://{parsed_target.netloc}"
+                )
+
+                for finding in nuclei_findings:
+                    finding.url = finding.url.replace(
+                        internal_base,
+                        public_base,
+                    )
+                    finding.evidence = finding.evidence.replace(
+                        internal_base,
+                        public_base,
+                    )
 
                 findings.extend(nuclei_findings)
 
