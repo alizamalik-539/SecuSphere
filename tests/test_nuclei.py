@@ -200,3 +200,38 @@ class TestNucleiDockerRunner(unittest.TestCase):
                         template_path="example.yaml",
                         templates_host_dir=Path(temp_dir),
                     )
+
+
+class TestDockerContainerIp(unittest.TestCase):
+    def test_get_docker_container_ip(self):
+        from unittest.mock import Mock, patch
+
+        from vulnscanner.nuclei import get_docker_container_ip
+
+        docker_output = json.dumps(
+            [
+                {
+                    "NetworkSettings": {
+                        "Networks": {
+                            "dvwa_dvwa": {
+                                "IPAddress": "172.19.0.3"
+                            }
+                        }
+                    }
+                }
+            ]
+        )
+
+        completed = Mock(
+            returncode=0,
+            stdout=docker_output,
+            stderr="",
+        )
+
+        with patch(
+            "vulnscanner.nuclei.subprocess.run",
+            return_value=completed,
+        ):
+            ip_address = get_docker_container_ip()
+
+        self.assertEqual(ip_address, "172.19.0.3")
