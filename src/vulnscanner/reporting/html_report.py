@@ -142,6 +142,11 @@ def generate_html_report(
                     </div>
 
                     <div>
+                        <strong>OWASP Top 10:</strong>
+                        {_safe(finding.owasp_top10)}
+                    </div>
+
+                    <div>
                         <strong>Parameter:</strong>
                         {_safe(finding.parameter)}
                     </div>

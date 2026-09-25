@@ -16,6 +16,7 @@ def _serialize_finding(
         "severity": finding.severity,
         "confidence": finding.confidence,
         "cwe": finding.cwe,
+        "owasp_top10": finding.owasp_top10,
         "risk_score": finding.risk_score,
         "risk_label": finding.risk_label,
         "evidence": finding.evidence,

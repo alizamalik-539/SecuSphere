@@ -23,6 +23,7 @@ class TestJsonReport(unittest.TestCase):
             evidence="Test evidence",
             remediation="Test remediation",
             cwe="CWE-89",
+            owasp_top10="A05:2025 - Injection",
             category="Injection",
             parameter="id",
             risk_score=risk_score,
@@ -91,6 +92,11 @@ class TestJsonReport(unittest.TestCase):
             self.assertEqual(
                 data["risk_summary"]["Low"],
                 1,
+            )
+
+            self.assertEqual(
+                data["findings"][0]["owasp_top10"],
+                "A05:2025 - Injection",
             )
 
     def test_findings_are_sorted_by_risk_score(self):

@@ -14,6 +14,7 @@ from vulnscanner.recon import collect_basic_recon
 from vulnscanner.reporting.html_report import generate_html_report
 from vulnscanner.reporting.json_report import generate_json_report
 from vulnscanner.risk import apply_risk_scores
+from vulnscanner.owasp import apply_owasp_mappings
 from vulnscanner.risk_gate import count_risks
 from vulnscanner.tls import TLSInfo, TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
@@ -79,6 +80,7 @@ def run_scan(
         directory_results = enumerate_directories(recon.final_url)
 
     apply_risk_scores(findings)
+    apply_owasp_mappings(findings)
 
     ai_enriched_count = 0
     ai_errors: list[str] = []

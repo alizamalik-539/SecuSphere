@@ -10,6 +10,7 @@ class Finding:
     evidence: str
     remediation: str
     cwe: str | None = None
+    owasp_top10: str | None = None
     category: str | None = None
     parameter: str | None = None
     risk_score: float | None = None
