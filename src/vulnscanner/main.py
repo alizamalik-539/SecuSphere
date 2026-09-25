@@ -9,6 +9,7 @@ from vulnscanner.checks.http_metadata import (
 )
 from vulnscanner.checks.security_headers import check_security_headers
 from vulnscanner.checks.sqli import check_dvwa_sqli
+from vulnscanner.checks.second_order_sqli import check_second_order_sqli
 from vulnscanner.checks.xss import check_dvwa_reflected_xss
 from vulnscanner.directory_enum import enumerate_directories
 from vulnscanner.dvwa_auth import DVWAAuthError, login_dvwa
@@ -61,6 +62,15 @@ def parse_args():
         help=(
             "Run controlled SQLi and reflected XSS checks "
             "against the local DVWA lab only"
+        ),
+    )
+
+    parser.add_argument(
+        "--second-order-lab",
+        action="store_true",
+        help=(
+            "Run controlled second-order SQL injection check "
+            "against the dedicated local lab only"
         ),
     )
 
@@ -224,6 +234,40 @@ def main() -> int:
             finally:
                 client.close()
 
+    second_order_findings = []
+    second_order_error = None
+    second_order_base = None
+
+    if args.second_order_lab:
+        parsed_target = urlparse(target)
+
+        if parsed_target.hostname not in {
+            "localhost",
+            "127.0.0.1",
+        }:
+            second_order_error = (
+                "Second-order SQLi checks are restricted "
+                "to the local lab"
+            )
+        else:
+            client = HttpClient()
+
+            try:
+                second_order_base = build_origin(target)
+
+                second_order_findings = check_second_order_sqli(
+                    client,
+                    second_order_base,
+                )
+
+                findings.extend(second_order_findings)
+
+            except HttpClientError as exc:
+                second_order_error = str(exc)
+
+            finally:
+                client.close()
+
     nuclei_findings = []
     nuclei_error = None
 
@@ -382,6 +426,18 @@ def main() -> int:
             print(
                 f"Active findings added: "
                 f"{len(active_findings)}"
+            )
+
+    if args.second_order_lab:
+        print("\n=== Second-Order SQLi Local Lab ===")
+
+        if second_order_error:
+            print(f"Error: {second_order_error}")
+        else:
+            print(f"Lab Base: {second_order_base}")
+            print(
+                f"Second-order SQLi findings added: "
+                f"{len(second_order_findings)}"
             )
 
     if args.nuclei_lab:
