@@ -87,6 +87,9 @@ function renderFinding(finding) {
   meta.appendChild(createChip(text(finding.confidence, "Unknown")));
   if (finding.category) meta.appendChild(createChip(finding.category));
   if (finding.cwe) meta.appendChild(createChip(finding.cwe));
+  if (finding.owasp_top10) {
+    meta.appendChild(createChip(`OWASP ${finding.owasp_top10}`));
+  }
   if (finding.ai_explanation) meta.appendChild(createChip("AI Enriched", "ai-chip"));
 
   headingWrap.appendChild(meta);

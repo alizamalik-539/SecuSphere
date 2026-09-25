@@ -33,6 +33,8 @@ class TestWebUi(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('fetch("/api/scans"', response.text)
+        self.assertIn("finding.owasp_top10", response.text)
+        self.assertIn("OWASP ${finding.owasp_top10}", response.text)
 
 
 if __name__ == "__main__":
