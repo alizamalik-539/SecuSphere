@@ -6,3 +6,5 @@ __pycache__/
 reports/
 .vscode/
 .idea/
+
+*.egg-info/
