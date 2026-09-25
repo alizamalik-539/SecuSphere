@@ -1,6 +1,6 @@
 ﻿import json
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from vulnscanner.models import Finding
@@ -15,6 +15,10 @@ class NucleiResult:
     matched_at: str
     extracted_results: list[str]
     cwe_ids: list[str]
+    cve_ids: list[str] = field(default_factory=list)
+    description: str = ""
+    remediation: str = ""
+    template_url: str = ""
 
 
 class NucleiExecutionError(RuntimeError):
@@ -37,9 +41,13 @@ def parse_nuclei_line(line: str) -> NucleiResult:
     classification = info.get("classification", {})
 
     cwe_ids = classification.get("cwe-id") or []
+    cve_ids = classification.get("cve-id") or []
 
     if isinstance(cwe_ids, str):
         cwe_ids = [cwe_ids]
+
+    if isinstance(cve_ids, str):
+        cve_ids = [cve_ids]
 
     return NucleiResult(
         template_id=data.get("template-id", ""),
@@ -49,6 +57,10 @@ def parse_nuclei_line(line: str) -> NucleiResult:
         matched_at=data.get("matched-at", ""),
         extracted_results=data.get("extracted-results") or [],
         cwe_ids=cwe_ids,
+        cve_ids=cve_ids,
+        description=info.get("description", ""),
+        remediation=info.get("remediation", ""),
+        template_url=data.get("template-url", ""),
     )
 
 
@@ -84,17 +96,27 @@ def nuclei_result_to_finding(result: NucleiResult) -> Finding:
             "extracted: " + ", ".join(result.extracted_results)
         )
 
+    if result.template_url:
+        evidence_parts.append(
+            f"template: {result.template_url}"
+        )
+
     return Finding(
         title=result.name or result.template_id,
-        url=result.url or result.matched_at,
+        url=result.matched_at or result.url,
         severity=severity,
         confidence="Medium",
         evidence="; ".join(evidence_parts),
         remediation=(
-            "Review the condition identified by the Nuclei template "
-            "and apply the appropriate security remediation."
+            result.remediation
+            or (
+                "Review the condition identified by the Nuclei template "
+                "and apply the appropriate security remediation."
+            )
         ),
         cwe=", ".join(result.cwe_ids) if result.cwe_ids else None,
+        cve=", ".join(result.cve_ids) if result.cve_ids else None,
+        description=result.description or None,
         category="Nuclei",
     )
 

@@ -23,6 +23,8 @@ class TestJsonReport(unittest.TestCase):
             evidence="Test evidence",
             remediation="Test remediation",
             cwe="CWE-89",
+            cve="CVE-2026-12345",
+            description="Test vulnerability description",
             owasp_top10="A05:2025 - Injection",
             category="Injection",
             parameter="id",
@@ -79,7 +81,7 @@ class TestJsonReport(unittest.TestCase):
 
             self.assertEqual(
                 data["schema_version"],
-                "1.0",
+                "1.1",
             )
             self.assertEqual(
                 data["total_findings"],
@@ -97,6 +99,14 @@ class TestJsonReport(unittest.TestCase):
             self.assertEqual(
                 data["findings"][0]["owasp_top10"],
                 "A05:2025 - Injection",
+            )
+            self.assertEqual(
+                data["findings"][0]["cve"],
+                "CVE-2026-12345",
+            )
+            self.assertEqual(
+                data["findings"][0]["description"],
+                "Test vulnerability description",
             )
 
     def test_findings_are_sorted_by_risk_score(self):

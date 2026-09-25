@@ -23,6 +23,8 @@ class TestHtmlReport(unittest.TestCase):
             remediation="Test remediation",
             category="Test",
             cwe="CWE-79",
+            cve="CVE-2026-12345",
+            description="Test vulnerability description",
             owasp_top10="A05:2025 - Injection",
             parameter="q",
             risk_score=risk_score,
@@ -146,6 +148,35 @@ class TestHtmlReport(unittest.TestCase):
                 content,
             )
 
+
+    def test_cve_and_description_are_displayed(self):
+        finding = self._finding()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.html"
+
+            generate_html_report(
+                target="http://127.0.0.1",
+                findings=[finding],
+                output_path=str(path),
+            )
+
+            content = path.read_text(
+                encoding="utf-8"
+            )
+
+            self.assertIn(
+                "CVE:",
+                content,
+            )
+            self.assertIn(
+                "CVE-2026-12345",
+                content,
+            )
+            self.assertIn(
+                "Test vulnerability description",
+                content,
+            )
 
     def test_ai_section_is_optional(self):
         finding = self._finding()
