@@ -19,6 +19,7 @@ The project keeps vulnerability detection deterministic and uses local AI only t
 - TLS and certificate inspection
 - Controlled directory enumeration
 - Local-lab SQL injection detection
+- Local-lab second-order SQL injection detection
 - Local-lab reflected XSS detection
 - CWE metadata
 - OWASP Top 10:2025 mapping
@@ -107,6 +108,8 @@ These controls improve the safety of the MVP, but this project is not presented 
 ## Active-Check Safety Controls
 
 SQL injection and reflected XSS checks require the `--active-lab` option and are accepted only for `localhost` or `127.0.0.1`.
+
+Second-order SQL injection testing uses the dedicated `--second-order-lab` option and is restricted to `localhost` or `127.0.0.1`. It is validated against the dedicated FastAPI lab under `lab/second_order_sqli/`.
 
 External targets are rejected by the active-check guard.
 
@@ -273,6 +276,18 @@ Run controlled active checks against the local lab:
 python -m vulnscanner.main http://localhost:4280 --active-lab
 ```
 
+Run the dedicated second-order SQL injection lab:
+
+```bash
+python -m uvicorn lab.second_order_sqli.app:app --host 127.0.0.1 --port 9001
+```
+
+In another terminal, run the controlled scanner check:
+
+```bash
+python -m vulnscanner.main http://127.0.0.1:9001 --second-order-lab
+```
+
 Run selected Nuclei checks against local DVWA:
 
 ```bash
@@ -360,11 +375,11 @@ python -m unittest discover -s tests -v
 Current validation:
 
 ```text
-103 automated tests
-103 passed
+110 automated tests
+110 passed
 ```
 
-The suite covers core scanning logic, active-lab guards, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, Web API behavior, downloads, history, scan deletion, target validation, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
+The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, Web API behavior, downloads, history, scan deletion, target validation, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
 
 ## Continuous Integration
 
@@ -390,14 +405,14 @@ Informational: 2
 AI enriched: 4
 ```
 
-The validation covered reconnaissance, HTTP analysis, directory enumeration, controlled SQL injection detection, controlled reflected XSS detection, deterministic risk scoring, local AI enrichment, HTML reporting, JSON reporting, and risk-gate evaluation.
+The validation covered reconnaissance, HTTP analysis, directory enumeration, controlled SQL injection detection, controlled second-order SQL injection detection, controlled reflected XSS detection, deterministic risk scoring, local AI enrichment, HTML reporting, JSON reporting, and risk-gate evaluation.
 
 ## Current Project Validation
 
 The current project state was validated with:
 
 ```text
-103/103 automated tests passing
+110/110 automated tests passing
 Docker container healthy
 Healthcheck failing streak: 0
 Web UI available on port 8000
