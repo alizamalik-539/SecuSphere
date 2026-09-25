@@ -1,5 +1,7 @@
 ﻿import json
+import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 from vulnscanner.models import Finding
 
@@ -13,6 +15,19 @@ class NucleiResult:
     matched_at: str
     extracted_results: list[str]
     cwe_ids: list[str]
+
+
+class NucleiExecutionError(RuntimeError):
+    pass
+
+
+NUCLEI_SEVERITY_MAP = {
+    "info": "Informational",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical",
+}
 
 
 def parse_nuclei_line(line: str) -> NucleiResult:
@@ -36,6 +51,7 @@ def parse_nuclei_line(line: str) -> NucleiResult:
         cwe_ids=cwe_ids,
     )
 
+
 def parse_nuclei_output(output: str) -> list[NucleiResult]:
     results: list[NucleiResult] = []
 
@@ -48,15 +64,6 @@ def parse_nuclei_output(output: str) -> list[NucleiResult]:
         results.append(parse_nuclei_line(line))
 
     return results
-
-
-NUCLEI_SEVERITY_MAP = {
-    "info": "Informational",
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "critical": "Critical",
-}
 
 
 def nuclei_result_to_finding(result: NucleiResult) -> Finding:
@@ -90,3 +97,77 @@ def nuclei_result_to_finding(result: NucleiResult) -> Finding:
         cwe=", ".join(result.cwe_ids) if result.cwe_ids else None,
         category="Nuclei",
     )
+
+
+def run_nuclei_docker(
+    target_url: str,
+    template_path: str,
+    docker_network: str | None = None,
+    templates_host_dir: str | Path | None = None,
+    timeout_seconds: int = 30,
+) -> list[Finding]:
+    if templates_host_dir is None:
+        templates_host_dir = Path.home() / "Tools" / "nuclei-templates"
+
+    templates_host_dir = Path(templates_host_dir).expanduser().resolve()
+
+    if not templates_host_dir.exists():
+        raise NucleiExecutionError(
+            f"Nuclei templates directory not found: {templates_host_dir}"
+        )
+
+    command = [
+        "docker",
+        "run",
+        "--rm",
+    ]
+
+    if docker_network:
+        command.extend(["--network", docker_network])
+
+    command.extend(
+        [
+            "-v",
+            f"{templates_host_dir}:/root/nuclei-templates:ro",
+            "projectdiscovery/nuclei:latest",
+            "-duc",
+            "-u",
+            target_url,
+            "-t",
+            f"/root/nuclei-templates/{template_path}",
+            "-timeout",
+            "3",
+            "-retries",
+            "0",
+            "-j",
+            "-or",
+            "-ot",
+            "-silent",
+        ]
+    )
+
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise NucleiExecutionError("Nuclei scan timed out") from exc
+    except OSError as exc:
+        raise NucleiExecutionError(
+            "Unable to start Docker/Nuclei"
+        ) from exc
+
+    if completed.returncode != 0:
+        error = completed.stderr.strip() or "Unknown Nuclei error"
+        raise NucleiExecutionError(error)
+
+    results = parse_nuclei_output(completed.stdout)
+
+    return [
+        nuclei_result_to_finding(result)
+        for result in results
+    ]

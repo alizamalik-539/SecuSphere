@@ -129,3 +129,74 @@ class TestNucleiFindingConversion(unittest.TestCase):
         finding = nuclei_result_to_finding(result)
 
         self.assertEqual(finding.severity, "Informational")
+
+class TestNucleiDockerRunner(unittest.TestCase):
+    def test_run_nuclei_docker_success(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+
+        from vulnscanner.nuclei import run_nuclei_docker
+
+        nuclei_json = json.dumps(
+            {
+                "template-id": "php-detect",
+                "info": {
+                    "name": "PHP Detect",
+                    "severity": "info",
+                },
+                "url": "http://127.0.0.1/login.php",
+                "matched-at": "http://127.0.0.1/login.php",
+                "extracted-results": ["8.5.10"],
+            }
+        )
+
+        completed = Mock(
+            returncode=0,
+            stdout=nuclei_json,
+            stderr="",
+        )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch(
+                "vulnscanner.nuclei.subprocess.run",
+                return_value=completed,
+            ):
+                findings = run_nuclei_docker(
+                    target_url="http://127.0.0.1/login.php",
+                    template_path="http/technologies/php-detect.yaml",
+                    docker_network="dvwa_dvwa",
+                    templates_host_dir=Path(temp_dir),
+                )
+
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].title, "PHP Detect")
+        self.assertEqual(findings[0].severity, "Informational")
+
+    def test_run_nuclei_docker_failure(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+
+        from vulnscanner.nuclei import (
+            NucleiExecutionError,
+            run_nuclei_docker,
+        )
+
+        completed = Mock(
+            returncode=1,
+            stdout="",
+            stderr="Nuclei failed",
+        )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch(
+                "vulnscanner.nuclei.subprocess.run",
+                return_value=completed,
+            ):
+                with self.assertRaises(NucleiExecutionError):
+                    run_nuclei_docker(
+                        target_url="http://127.0.0.1/",
+                        template_path="example.yaml",
+                        templates_host_dir=Path(temp_dir),
+                    )
