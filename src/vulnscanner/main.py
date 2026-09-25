@@ -26,6 +26,7 @@ from vulnscanner.recon import collect_basic_recon
 from vulnscanner.reporting.html_report import generate_html_report
 from vulnscanner.reporting.json_report import generate_json_report
 from vulnscanner.risk import apply_risk_scores
+from vulnscanner.owasp import apply_owasp_mappings
 from vulnscanner.risk_gate import count_risks, meets_risk_threshold
 from vulnscanner.tls import TLSError, check_tls_security, inspect_tls
 from vulnscanner.url_utils import validate_url
@@ -273,6 +274,7 @@ def main() -> int:
                 nuclei_error = str(exc)
 
     apply_risk_scores(findings)
+    apply_owasp_mappings(findings)
 
     ai_enriched_count = 0
     ai_errors = []
@@ -405,6 +407,7 @@ def main() -> int:
 
         category = finding.category or "Uncategorized"
         parameter = finding.parameter or "-"
+        owasp = finding.owasp_top10 or "N/A"
 
         print(
             f"- {finding.title} | "
@@ -413,6 +416,7 @@ def main() -> int:
             f"{finding.severity} | "
             f"{finding.confidence}"
             f"{cwe} | "
+            f"OWASP: {owasp} | "
             f"Risk Score: {finding.risk_score} | "
             f"{finding.risk_label}"
         )
