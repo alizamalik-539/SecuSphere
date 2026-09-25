@@ -101,7 +101,7 @@ def nuclei_result_to_finding(result: NucleiResult) -> Finding:
 
 def run_nuclei_docker(
     target_url: str,
-    template_path: str,
+    template_path: str | list[str],
     docker_network: str | None = None,
     templates_host_dir: str | Path | None = None,
     timeout_seconds: int = 30,
@@ -133,8 +133,26 @@ def run_nuclei_docker(
             "-duc",
             "-u",
             target_url,
-            "-t",
-            f"/root/nuclei-templates/{template_path}",
+        ]
+    )
+
+    template_paths = (
+        [template_path]
+        if isinstance(template_path, str)
+        else template_path
+    )
+
+    for item in template_paths:
+        command.extend(
+            [
+                "-t",
+                f"/root/nuclei-templates/{item}",
+            ]
+        )
+
+    command.extend(
+        [
+            "-fr",
             "-timeout",
             "3",
             "-retries",
