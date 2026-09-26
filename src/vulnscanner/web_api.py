@@ -4,8 +4,10 @@ import shutil
 import time
 from collections import defaultdict, deque
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -16,6 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from vulnscanner.http_client import HttpClientError
 from vulnscanner.scanner import ScanOptions, run_scan
 from vulnscanner.web_http import fetch_public_url
+from vulnscanner.web_active import (
+    AuthorizedActiveScanError,
+    fetch_local_lab_url,
+    run_authorized_active_profile,
+    validate_authorized_active_target,
+)
 
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -38,6 +46,7 @@ REPORT_RETENTION = int(
 
 _RATE_LIMIT_STATE: dict[str, deque[float]] = defaultdict(deque)
 _RATE_LIMIT_LOCK = Lock()
+_AUDIT_LOG_LOCK = Lock()
 
 
 app = FastAPI(
@@ -60,6 +69,14 @@ class ScanRequest(BaseModel):
         max_length=2048,
     )
     ai: bool = False
+    mode: Literal["passive", "authorized_active"] = "passive"
+    active_profile: Literal[
+        "dvwa",
+        "second_order",
+        "nuclei",
+        "wpscan",
+    ] | None = None
+    authorization_confirmed: bool = False
 
 
 def _apply_security_headers(response: Response) -> Response:
@@ -97,6 +114,34 @@ def _rate_limit_exceeded(client_key: str) -> bool:
 
         attempts.append(now)
         return False
+
+
+def _append_audit_event(
+    scan_id: UUID,
+    request: "ScanRequest",
+    final_url: str,
+    total_findings: int,
+) -> None:
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    event = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event": "scan_completed",
+        "scan_id": str(scan_id),
+        "mode": request.mode,
+        "active_profile": request.active_profile,
+        "authorization_confirmed": request.authorization_confirmed,
+        "target": request.target,
+        "final_url": final_url,
+        "ai_enabled": request.ai,
+        "total_findings": total_findings,
+    }
+
+    audit_path = REPORTS_DIR / "audit.jsonl"
+
+    with _AUDIT_LOG_LOCK:
+        with audit_path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(event, ensure_ascii=False) + "\n")
 
 
 def _cleanup_old_reports() -> None:
@@ -316,6 +361,60 @@ def delete_scan(scan_id: UUID) -> dict[str, str]:
 
 @app.post("/api/scans")
 def create_scan(request: ScanRequest) -> dict:
+    if request.mode == "authorized_active":
+        if not request.authorization_confirmed:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Explicit authorization confirmation is required "
+                    "for active scans"
+                ),
+            )
+
+        if request.active_profile is None:
+            raise HTTPException(
+                status_code=400,
+                detail="An active scan profile is required",
+            )
+
+    elif request.active_profile is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Active scan profiles cannot be used "
+                "in passive mode"
+            ),
+        )
+
+    active_findings = []
+    scan_fetcher = fetch_public_url
+
+    if request.mode == "authorized_active":
+        try:
+            validate_authorized_active_target(
+                request.target,
+                request.active_profile,
+            )
+
+            active_findings = run_authorized_active_profile(
+                request.target,
+                request.active_profile,
+            )
+
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=str(exc),
+            ) from exc
+
+        except AuthorizedActiveScanError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=str(exc),
+            ) from exc
+
+        scan_fetcher = fetch_local_lab_url
+
     scan_id = uuid4()
     html_path = _report_path(scan_id, "report.html")
     json_path = _report_path(scan_id, "report.json")
@@ -328,8 +427,9 @@ def create_scan(request: ScanRequest) -> dict:
                 ai=request.ai,
                 html_report_path=str(html_path),
                 json_report_path=str(json_path),
+                extra_findings=active_findings,
             ),
-            fetcher=fetch_public_url,
+            fetcher=scan_fetcher,
         )
 
     except ValueError as exc:
@@ -345,10 +445,18 @@ def create_scan(request: ScanRequest) -> dict:
         ) from exc
 
     if html_path.exists() or json_path.exists():
+        _append_audit_event(
+            scan_id,
+            request,
+            result.recon.final_url,
+            len(result.findings),
+        )
         _cleanup_old_reports()
 
     return {
         "status": "completed",
+        "mode": request.mode,
+        "active_profile": request.active_profile,
         "scan_id": str(scan_id),
         "target": result.recon.final_url,
         "summary": {

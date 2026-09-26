@@ -1,8 +1,8 @@
-# AI Web Vulnerability Scanner
+﻿# AI Web Vulnerability Scanner
 
 [![Tests](https://github.com/Akhyame/ai-web-vulnerability-scanner/actions/workflows/tests.yml/badge.svg)](https://github.com/Akhyame/ai-web-vulnerability-scanner/actions/workflows/tests.yml)
 
-An AI-assisted Python web vulnerability scanner for controlled security assessment, deterministic risk scoring, remediation guidance, structured reporting, and browser-based passive scanning.
+An AI-assisted Python web vulnerability scanner for controlled security assessment, deterministic risk scoring, remediation guidance, structured reporting, browser-based passive scanning, and explicitly authorized local active testing.
 
 The project keeps vulnerability detection deterministic and uses local AI only to explain eligible findings and improve remediation guidance.
 
@@ -11,6 +11,7 @@ The project keeps vulnerability detection deterministic and uses local AI only t
 - Browser-based Web Scanner MVP
 - FastAPI backend and responsive dashboard
 - Passive scanning for public HTTP(S) targets
+- Authorized Active Web mode for DVWA SQLi/reflected XSS and the dedicated second-order SQLi lab
 - SSRF-oriented target validation and redirect revalidation
 - URL validation and reconnaissance
 - HTTP metadata analysis
@@ -37,7 +38,7 @@ The project keeps vulnerability detection deterministic and uses local AI only t
 
 ## Web MVP
 
-The Web MVP provides a browser interface for passive public-target scanning.
+The Web MVP provides a browser interface with two clearly separated modes: passive scanning for public HTTP(S) targets and explicitly authorized active scanning against dedicated local labs.
 
 Open the dashboard at:
 
@@ -48,7 +49,12 @@ http://localhost:8000
 The dashboard supports:
 
 - target URL input
-- passive scan execution
+- passive public-target scan execution
+- authorized active DVWA SQLi + reflected XSS scanning
+- authorized active second-order SQLi lab scanning
+- explicit authorization confirmation for active scans
+- strict local-lab hostname and port allowlisting
+- active-scan audit logging
 - optional AI-assisted analysis
 - risk summary cards
 - reconnaissance data
@@ -114,6 +120,17 @@ Second-order SQL injection testing uses the dedicated `--second-order-lab` optio
 
 External targets are rejected by the active-check guard.
 
+The Web UI exposes only the built-in active profiles that can run without privileged Docker access:
+
+- DVWA SQL injection + reflected XSS on port `4280`
+- dedicated second-order SQL injection lab on port `9001`
+
+Web active scans require explicit authorization confirmation and accept only exact `localhost` or `127.0.0.1` lab targets on the profile-specific port. When the Web application runs inside Docker, validated loopback lab requests are transported through Docker Desktop's `host.docker.internal` bridge while report URLs remain normalized to the user-facing local target.
+
+Nuclei and WPScan remain CLI-only integrations. The Web container intentionally does not mount the Docker socket or expose Docker daemon access merely to execute these external scanner containers.
+
+Completed Web scans are appended to `reports/web/audit.jsonl` with scan mode, active profile, authorization state, target, timestamp, AI state, scan ID, and finding count.
+
 The active checks are designed for intentionally vulnerable local labs such as DVWA.
 
 Nuclei integration is restricted to the local DVWA lab through the `--nuclei-lab` option. The allowlisted template set covers PHP detection, Apache detection, `robots.txt` discovery, and PHPinfo exposure detection.
@@ -157,6 +174,7 @@ src/
     |-- scanner.py
     |-- tls.py
     |-- url_utils.py
+    |-- web_active.py
     |-- web_api.py
     |-- web_http.py
     `-- web_target.py
@@ -392,11 +410,11 @@ python -m unittest discover -s tests -v
 Current validation:
 
 ```text
-122 automated tests
-122 passed
+132 automated tests
+132 passed
 ```
 
-The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, WPScan parsing, WordPress finding conversion, WPScan local-target guards, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, Web API behavior, downloads, history, scan deletion, target validation, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
+The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, WPScan parsing, WordPress finding conversion, WPScan local-target guards, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, passive and authorized-active Web API behavior, authorization and target guards, Web audit logging, downloads, history, scan deletion, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
 
 ## Continuous Integration
 
@@ -429,7 +447,7 @@ The validation covered reconnaissance, HTTP analysis, directory enumeration, con
 The current project state was validated with:
 
 ```text
-122/122 automated tests passing
+132/132 automated tests passing
 Docker container healthy
 Healthcheck failing streak: 0
 Web UI available on port 8000
@@ -458,4 +476,4 @@ Unauthorized security testing may violate laws, contracts, or organizational pol
 
 **v1.1.0 Web MVP: complete and validated.**
 
-Current capabilities include deterministic scanning, a browser-based passive scanning interface, optional local AI enrichment, structured HTML and JSON reporting, scan history, Docker deployment, automated testing, GitHub Actions CI, and CI/CD-compatible risk gating.
+Current capabilities include deterministic scanning, browser-based passive public-target scanning, explicitly authorized local active scanning for DVWA and the dedicated second-order SQLi lab, Web audit logging, optional local AI enrichment, structured HTML and JSON reporting, scan history, Docker deployment, automated testing, GitHub Actions CI, and CI/CD-compatible risk gating.

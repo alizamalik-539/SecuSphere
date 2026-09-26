@@ -11,7 +11,7 @@ class LocalLabOnlyError(RuntimeError):
 def _require_local_lab(base_url: str) -> None:
     hostname = urlparse(base_url).hostname
 
-    if hostname not in {"127.0.0.1", "localhost"}:
+    if hostname not in {"127.0.0.1", "localhost", "host.docker.internal"}:
         raise LocalLabOnlyError(
             "Active XSS checks are restricted to the local lab"
         )

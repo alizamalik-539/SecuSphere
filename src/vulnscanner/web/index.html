@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AI-assisted passive web security scanner dashboard">
   <title>AI Web Vulnerability Scanner</title>
-  <link rel="stylesheet" href="/static/app.css?v=6">
+  <link rel="stylesheet" href="/static/app.css?v=7">
   <link rel="stylesheet" href="/static/ai.css?v=5">
 </head>
 <body>
@@ -18,7 +18,7 @@
           <small>Security assessment dashboard</small>
         </span>
       </a>
-      <span class="mode-badge">Passive Safe Mode</span>
+      <span id="mode-badge" class="mode-badge">Passive Safe Mode</span>
     </header>
 
     <main>
@@ -33,6 +33,43 @@
         </div>
 
         <form id="scan-form" class="scan-panel" novalidate>
+          <fieldset class="scan-mode-fieldset">
+            <legend>Scan Mode</legend>
+
+            <label class="mode-option">
+              <input type="radio" name="scan-mode" value="passive" checked>
+              <span>
+                <strong>Passive Scan</strong>
+                <small>Public HTTP(S) targets. Headers, cookies, TLS, metadata and reconnaissance.</small>
+              </span>
+            </label>
+
+            <label class="mode-option">
+              <input type="radio" name="scan-mode" value="authorized_active">
+              <span>
+                <strong>Authorized Active Scan</strong>
+                <small>Controlled active checks against the dedicated local labs only.</small>
+              </span>
+            </label>
+          </fieldset>
+
+          <div id="active-options" class="active-options" hidden>
+            <label for="active-profile">Active Lab Profile</label>
+            <select id="active-profile">
+              <option value="">Select a local lab</option>
+              <option value="dvwa">DVWA ? SQLi + Reflected XSS ? port 4280</option>
+              <option value="second_order">Second-Order SQLi Lab ? port 9001</option>
+            </select>
+
+            <label class="authorization-check" for="authorization-confirmed">
+              <input id="authorization-confirmed" type="checkbox">
+              <span>
+                <strong>I confirm authorization</strong>
+                <small>I own this local lab or have explicit permission to perform active security testing.</small>
+              </span>
+            </label>
+          </div>
+
           <label for="target">Target URL</label>
           <div class="input-row">
             <input id="target" name="target" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com" maxlength="2048" required>
@@ -51,8 +88,8 @@
             </span>
           </label>
 
-          <p class="safety-note">
-            Public HTTP(S) targets only. Private, loopback, link-local, and reserved addresses are blocked by the web scanner. AI never decides whether a vulnerability exists and does not change Risk Scores.
+          <p id="safety-note" class="safety-note">
+            Passive mode accepts public HTTP(S) targets only. Private, loopback, link-local, and reserved addresses are blocked. AI never decides whether a vulnerability exists and does not change Risk Scores.
           </p>
         </form>
       </section>
@@ -130,6 +167,6 @@
     </footer>
   </div>
 
-  <script src="/static/app.js?v=6" defer></script>
+  <script src="/static/app.js?v=7" defer></script>
 </body>
 </html>

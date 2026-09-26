@@ -21,6 +21,10 @@ class TestWebUi(unittest.TestCase):
             "Scan Website",
             response.text,
         )
+        self.assertIn("Passive Scan", response.text)
+        self.assertIn("Authorized Active Scan", response.text)
+        self.assertIn('id="active-profile"', response.text)
+        self.assertIn('id="authorization-confirmed"', response.text)
 
     def test_stylesheet_is_served(self):
         response = client.get("/static/app.css")
@@ -35,6 +39,9 @@ class TestWebUi(unittest.TestCase):
         self.assertIn('fetch("/api/scans"', response.text)
         self.assertIn("finding.owasp_top10", response.text)
         self.assertIn("OWASP ${finding.owasp_top10}", response.text)
+        self.assertIn("authorization_confirmed", response.text)
+        self.assertIn("active_profile", response.text)
+        self.assertIn("authorized_active", response.text)
 
 
 if __name__ == "__main__":

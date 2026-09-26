@@ -30,6 +30,7 @@ class ScanOptions:
     ai: bool = False
     html_report_path: str | None = None
     json_report_path: str | None = None
+    extra_findings: list[Finding] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -64,6 +65,7 @@ def run_scan(
     findings.extend(check_security_headers(response))
     findings.extend(check_cookie_security(response))
     findings.extend(check_http_metadata(response))
+    findings.extend(options.extra_findings)
 
     tls_info = None
     tls_error = None

@@ -85,10 +85,12 @@ def login_dvwa(
         "security",
     )
 
+    cookie_domain = urlparse(base_url).hostname
+
     client.session.cookies.set(
         "security",
         "low",
-        domain="127.0.0.1",
+        domain=cookie_domain,
         path="/",
     )
 

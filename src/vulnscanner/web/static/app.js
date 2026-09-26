@@ -1,6 +1,12 @@
 const form = document.querySelector("#scan-form");
 const targetInput = document.querySelector("#target");
 const aiEnabled = document.querySelector("#ai-enabled");
+const scanModeInputs = document.querySelectorAll('input[name="scan-mode"]');
+const activeOptions = document.querySelector("#active-options");
+const activeProfile = document.querySelector("#active-profile");
+const authorizationConfirmed = document.querySelector("#authorization-confirmed");
+const modeBadge = document.querySelector("#mode-badge");
+const safetyNote = document.querySelector("#safety-note");
 const scanButton = document.querySelector("#scan-button");
 const loadingPanel = document.querySelector("#loading-panel");
 const loadingTitle = document.querySelector("#loading-title");
@@ -14,16 +20,55 @@ const aiStatus = document.querySelector("#ai-status");
 const historyList = document.querySelector("#history-list");
 const refreshHistoryButton = document.querySelector("#refresh-history");
 
-function setLoading(isLoading, useAi = false) {
+
+function selectedScanMode() {
+  const selected = document.querySelector('input[name="scan-mode"]:checked');
+  return selected?.value || "passive";
+}
+
+function updateScanModeUi() {
+  const mode = selectedScanMode();
+  const active = mode === "authorized_active";
+
+  activeOptions.hidden = !active;
+  activeProfile.required = active;
+  authorizationConfirmed.required = active;
+
+  if (!active) {
+    activeProfile.value = "";
+    authorizationConfirmed.checked = false;
+    modeBadge.textContent = "Passive Safe Mode";
+    safetyNote.textContent =
+      "Passive mode accepts public HTTP(S) targets only. Private, loopback, link-local, and reserved addresses are blocked. AI never decides whether a vulnerability exists and does not change Risk Scores.";
+    targetInput.placeholder = "https://example.com";
+    return;
+  }
+
+  modeBadge.textContent = "Authorized Active Mode";
+  safetyNote.textContent =
+    "Active mode is restricted to dedicated local labs. Explicit authorization confirmation and the correct lab profile are required.";
+  targetInput.placeholder = "http://127.0.0.1:4280/login.php";
+}
+
+function setLoading(isLoading, useAi = false, mode = "passive") {
   scanButton.disabled = isLoading;
   scanButton.classList.toggle("loading", isLoading);
   loadingPanel.hidden = !isLoading;
 
   if (isLoading) {
-    loadingTitle.textContent = useAi ? "Scanning and analyzing..." : "Scanning target...";
-    loadingText.textContent = useAi
-      ? "Running passive checks, calculating risk, then enriching eligible findings with local Ollama."
-      : "Collecting HTTP metadata, security headers, cookies, TLS information, and risk evidence.";
+    const active = mode === "authorized_active";
+
+    loadingTitle.textContent = useAi
+      ? "Scanning and analyzing..."
+      : active
+        ? "Running authorized active scan..."
+        : "Scanning target...";
+
+    loadingText.textContent = active
+      ? "Running the selected controlled local-lab profile, merging findings, and calculating risk."
+      : useAi
+        ? "Running passive checks, calculating risk, then enriching eligible findings with local Ollama."
+        : "Collecting HTTP metadata, security headers, cookies, TLS information, and risk evidence.";
   }
 }
 
@@ -165,7 +210,7 @@ function renderResults(data) {
   if (!findings.length) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = "No findings were returned for this passive scan.";
+    empty.textContent = "No findings were returned for this scan.";
     findingsList.appendChild(empty);
   } else {
     findings.forEach((finding) => findingsList.appendChild(renderFinding(finding)));
@@ -293,11 +338,28 @@ async function loadHistory() {
   }
 }
 
-async function scanTarget(target, useAi) {
+async function scanTarget(
+  target,
+  useAi,
+  mode,
+  profile,
+  authorizationConfirmedValue,
+) {
+  const payload = {
+    target,
+    ai: useAi,
+    mode,
+    authorization_confirmed: authorizationConfirmedValue,
+  };
+
+  if (mode === "authorized_active") {
+    payload.active_profile = profile;
+  }
+
   const response = await fetch("/api/scans", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ target, ai: useAi }),
+    body: JSON.stringify(payload),
   });
 
   let body = null;
@@ -314,23 +376,51 @@ form.addEventListener("submit", async (event) => {
 
   const target = targetInput.value.trim();
   const useAi = aiEnabled.checked;
+  const mode = selectedScanMode();
+  const profile = activeProfile.value;
+  const authorization = authorizationConfirmed.checked;
+
   if (!target) {
     showError("Enter a public HTTP or HTTPS target URL.");
     targetInput.focus();
     return;
   }
 
-  setLoading(true, useAi);
+  if (mode === "authorized_active" && !profile) {
+    showError("Select an active local-lab profile.");
+    activeProfile.focus();
+    return;
+  }
+
+  if (mode === "authorized_active" && !authorization) {
+    showError("Confirm explicit authorization before running an active scan.");
+    authorizationConfirmed.focus();
+    return;
+  }
+
+  setLoading(true, useAi, mode);
   try {
-    const result = await scanTarget(target, useAi);
+    const result = await scanTarget(
+      target,
+      useAi,
+      mode,
+      profile,
+      authorization,
+    );
     renderResults(result);
     await loadHistory();
   } catch (error) {
     showError(error instanceof Error ? error.message : "Scan failed.");
   } finally {
-    setLoading(false, useAi);
+    setLoading(false, useAi, mode);
   }
 });
 
+scanModeInputs.forEach((input) => {
+  input.addEventListener("change", updateScanModeUi);
+});
+
 refreshHistoryButton.addEventListener("click", loadHistory);
+
+updateScanModeUi();
 loadHistory();
