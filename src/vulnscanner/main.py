@@ -18,6 +18,11 @@ from vulnscanner.nuclei import (
     get_docker_container_ip,
     run_nuclei_docker,
 )
+from vulnscanner.wpscan import (
+    WPScanExecutionError,
+    run_wpscan_docker,
+    validate_wpscan_lab_target,
+)
 from vulnscanner.http_client import (
     HttpClient,
     HttpClientError,
@@ -80,6 +85,15 @@ def parse_args():
         help=(
             "Run selected Nuclei checks against "
             "the local DVWA lab only"
+        ),
+    )
+
+    parser.add_argument(
+        "--wpscan-lab",
+        action="store_true",
+        help=(
+            "Run WPScan against the dedicated local "
+            "WordPress lab only"
         ),
     )
 
@@ -317,6 +331,39 @@ def main() -> int:
             except NucleiExecutionError as exc:
                 nuclei_error = str(exc)
 
+    wpscan_findings = []
+    wpscan_error = None
+
+    if args.wpscan_lab:
+        parsed_target = urlparse(target)
+
+        try:
+            validate_wpscan_lab_target(target)
+
+            wpscan_findings = run_wpscan_docker(
+                target_url="http://wordpress",
+                docker_network="wordpress_default",
+            )
+
+            public_base = (
+                f"{parsed_target.scheme}://{parsed_target.netloc}"
+            )
+
+            for finding in wpscan_findings:
+                finding.url = finding.url.replace(
+                    "http://wordpress",
+                    public_base,
+                )
+                finding.evidence = finding.evidence.replace(
+                    "http://wordpress",
+                    public_base,
+                )
+
+            findings.extend(wpscan_findings)
+
+        except WPScanExecutionError as exc:
+            wpscan_error = str(exc)
+
     apply_risk_scores(findings)
     apply_owasp_mappings(findings)
 
@@ -449,6 +496,17 @@ def main() -> int:
             print(
                 f"Nuclei findings added: "
                 f"{len(nuclei_findings)}"
+            )
+
+    if args.wpscan_lab:
+        print("\n=== WPScan Local WordPress Lab ===")
+
+        if wpscan_error:
+            print(f"Error: {wpscan_error}")
+        else:
+            print(
+                f"WPScan findings added: "
+                f"{len(wpscan_findings)}"
             )
 
     print("\n=== Security Findings ===")

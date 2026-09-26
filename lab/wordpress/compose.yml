@@ -1,0 +1,32 @@
+﻿services:
+  db:
+    image: mariadb:11
+    container_name: vulnscan-wordpress-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: root
+    volumes:
+      - wordpress_db_data:/var/lib/mysql
+
+  wordpress:
+    image: wordpress:latest
+    container_name: vulnscan-wordpress
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8081:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wordpress_data:/var/www/html
+
+volumes:
+  wordpress_db_data:
+  wordpress_data:
