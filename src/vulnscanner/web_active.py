@@ -12,8 +12,7 @@ from vulnscanner.http_client import (
 from vulnscanner.models import Finding
 from vulnscanner.nuclei import (
     NucleiExecutionError,
-    get_docker_container_ip,
-    run_nuclei_docker,
+    run_nuclei_worker,
 )
 from vulnscanner.wpscan import (
     WPScanExecutionError,
@@ -36,6 +35,7 @@ PROFILE_PORTS = {
 
 WEB_ACTIVE_PROFILES = {
     "dvwa",
+    "nuclei",
     "second_order",
     "wpscan",
 }
@@ -208,23 +208,11 @@ def run_authorized_active_profile(
 
     if profile == "nuclei":
         try:
-            dvwa_ip = get_docker_container_ip()
-            internal_base = f"http://{dvwa_ip}"
-
-            findings = run_nuclei_docker(
-                target_url=f"{internal_base}/",
-                template_path=[
-                    "http/technologies/php-detect.yaml",
-                    "http/technologies/apache/apache-detect.yaml",
-                    "http/miscellaneous/robots-txt-endpoint.yaml",
-                    "http/exposures/configs/phpinfo-files.yaml",
-                ],
-                docker_network="dvwa_dvwa",
-            )
+            findings = run_nuclei_worker()
 
             _normalize_findings(
                 findings,
-                internal_base,
+                "http://dvwa-dvwa-1",
                 public_base,
             )
             return findings

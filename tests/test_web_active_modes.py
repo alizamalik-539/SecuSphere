@@ -113,11 +113,11 @@ class TestWebActiveModes(unittest.TestCase):
         self.assertIn("4280", response.json()["detail"])
 
 
-    def test_nuclei_is_cli_only_in_web_mode(self):
+    def test_nuclei_profile_rejects_wrong_port(self):
         response = client.post(
             "/api/scans",
             json={
-                "target": "http://127.0.0.1:4280/login.php",
+                "target": "http://127.0.0.1:8081/wp-login.php",
                 "mode": "authorized_active",
                 "active_profile": "nuclei",
                 "authorization_confirmed": True,
@@ -125,10 +125,7 @@ class TestWebActiveModes(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn(
-            "cli-only",
-            response.json()["detail"].lower(),
-        )
+        self.assertIn("4280", response.json()["detail"])
 
 
     def test_wpscan_profile_rejects_wrong_port(self):

@@ -1,5 +1,8 @@
 ﻿import json
+import os
 import subprocess
+
+import requests
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -254,3 +257,69 @@ def get_docker_container_ip(
         )
 
     return ip_address
+
+def run_nuclei_worker(
+    worker_url: str | None = None,
+    timeout_seconds: int = 100,
+) -> list[Finding]:
+    url = worker_url or os.getenv(
+        "NUCLEI_WORKER_URL",
+        "http://host.docker.internal:8788/scan",
+    )
+
+    try:
+        response = requests.post(
+            url,
+            json={},
+            timeout=timeout_seconds,
+        )
+    except requests.RequestException as exc:
+        raise NucleiExecutionError(
+            "Unable to reach Nuclei worker"
+        ) from exc
+
+    if response.status_code != 200:
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+
+        detail = (
+            payload.get("details")
+            or payload.get("error")
+            or response.text.strip()
+            or f"HTTP {response.status_code}"
+        )
+
+        raise NucleiExecutionError(
+            f"Nuclei worker failed: {detail}"
+        )
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise NucleiExecutionError(
+            "Nuclei worker returned invalid JSON"
+        ) from exc
+
+    results = payload.get("results")
+
+    if not isinstance(results, list):
+        raise NucleiExecutionError(
+            "Nuclei worker response did not contain results"
+        )
+
+    try:
+        parsed_results = [
+            parse_nuclei_line(json.dumps(item))
+            for item in results
+        ]
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise NucleiExecutionError(
+            "Nuclei worker returned invalid result data"
+        ) from exc
+
+    return [
+        nuclei_result_to_finding(result)
+        for result in parsed_results
+    ]

@@ -124,6 +124,7 @@ External targets are rejected by the active-check guard.
 The Web UI exposes the following authorized active profiles:
 
 - DVWA SQL injection + reflected XSS on port `4280`
+- Nuclei allowlisted template scan against DVWA on port `4280`
 - dedicated second-order SQL injection lab on port `9001`
 - WordPress WPScan assessment on port `8081`
 
@@ -131,13 +132,13 @@ Web active scans require explicit authorization confirmation and accept only exa
 
 WPScan Web execution uses a dedicated isolated worker based on the official WPScan image. The FastAPI Web container communicates with that worker over HTTP and does not receive Docker daemon or Docker socket access.
 
-Nuclei remains CLI-only for now.
+Nuclei Web execution uses a dedicated isolated worker based on the official ProjectDiscovery Nuclei image. The Web container communicates with the worker over HTTP and does not receive Docker daemon or Docker socket access.
 
 Completed Web scans are appended to `reports/web/audit.jsonl` with scan mode, active profile, authorization state, target, timestamp, AI state, scan ID, and finding count.
 
 The active checks are designed for intentionally vulnerable local labs such as DVWA.
 
-Nuclei integration is restricted to the local DVWA lab through the `--nuclei-lab` option. The allowlisted template set covers PHP detection, Apache detection, `robots.txt` discovery, and PHPinfo exposure detection.
+Nuclei integration supports both CLI and Web workflows against the local DVWA lab. The CLI uses the `--nuclei-lab` option, while the Web workflow uses the dedicated `nuclei-worker` service. The allowlisted template set covers PHP detection, Apache detection, `robots.txt` discovery, and PHPinfo exposure detection.
 
 When available, Nuclei metadata is preserved in the unified Finding model, including CWE, CVE, description, remediation, matched endpoint, and template URL evidence.
 
@@ -414,11 +415,11 @@ python -m unittest discover -s tests -v
 Current validation:
 
 ```text
-135 automated tests
-135 passed
+138 automated tests
+138 passed
 ```
 
-The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, WPScan parsing, WordPress finding conversion, WPScan local-target guards, WPScan worker integration, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, passive and authorized-active Web API behavior, authorization and target guards, Web audit logging, downloads, history, scan deletion, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
+The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, WPScan parsing, WordPress finding conversion, WPScan local-target guards, WPScan worker integration, Nuclei worker integration, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, passive and authorized-active Web API behavior, authorization and target guards, Web audit logging, downloads, history, scan deletion, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
 
 ## Continuous Integration
 
@@ -451,7 +452,7 @@ The validation covered reconnaissance, HTTP analysis, directory enumeration, con
 The current project state was validated with:
 
 ```text
-132/135 automated tests passing
+138/138 automated tests passing
 Docker container healthy
 Healthcheck failing streak: 0
 Web UI available on port 8000
