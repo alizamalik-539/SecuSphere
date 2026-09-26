@@ -20,6 +20,13 @@ const aiStatus = document.querySelector("#ai-status");
 const historyList = document.querySelector("#history-list");
 const refreshHistoryButton = document.querySelector("#refresh-history");
 
+const ACTIVE_PROFILE_TARGETS = {
+  dvwa: "http://127.0.0.1:4280/login.php",
+  nuclei: "http://127.0.0.1:4280/login.php",
+  second_order: "http://127.0.0.1:9001/",
+  wpscan: "http://127.0.0.1:8081/wp-login.php",
+};
+
 
 function selectedScanMode() {
   const selected = document.querySelector('input[name="scan-mode"]:checked');
@@ -48,6 +55,18 @@ function updateScanModeUi() {
   safetyNote.textContent =
     "Active mode is restricted to dedicated local labs. Explicit authorization confirmation and the correct lab profile are required.";
   targetInput.placeholder = "http://127.0.0.1:4280/login.php";
+}
+
+function updateActiveProfileTarget() {
+  if (selectedScanMode() !== "authorized_active") {
+    return;
+  }
+
+  const target = ACTIVE_PROFILE_TARGETS[activeProfile.value];
+
+  if (target) {
+    targetInput.value = target;
+  }
 }
 
 function setLoading(isLoading, useAi = false, mode = "passive") {
@@ -419,6 +438,8 @@ form.addEventListener("submit", async (event) => {
 scanModeInputs.forEach((input) => {
   input.addEventListener("change", updateScanModeUi);
 });
+
+activeProfile.addEventListener("change", updateActiveProfileTarget);
 
 refreshHistoryButton.addEventListener("click", loadHistory);
 

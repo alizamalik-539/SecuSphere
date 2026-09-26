@@ -11,7 +11,7 @@ The project keeps vulnerability detection deterministic and uses local AI only t
 - Browser-based Web Scanner MVP
 - FastAPI backend and responsive dashboard
 - Passive scanning for public HTTP(S) targets
-- Authorized Active Web mode for DVWA SQLi/reflected XSS and the dedicated second-order SQLi lab
+- Authorized Active Web mode for DVWA SQLi/reflected XSS, Nuclei, second-order SQLi, and WPScan
 - SSRF-oriented target validation and redirect revalidation
 - URL validation and reconnaissance
 - HTTP metadata analysis
@@ -52,7 +52,10 @@ The dashboard supports:
 - target URL input
 - passive public-target scan execution
 - authorized active DVWA SQLi + reflected XSS scanning
+- authorized active Nuclei scanning with an allowlisted local template set
 - authorized active second-order SQLi lab scanning
+- authorized active WordPress assessment with WPScan
+- automatic local target selection for each active profile
 - explicit authorization confirmation for active scans
 - strict local-lab hostname and port allowlisting
 - active-scan audit logging
@@ -65,7 +68,7 @@ The dashboard supports:
 - recent scan history
 - deletion of saved scans
 
-Active SQL injection and reflected XSS checks are intentionally not exposed through the Web API.
+Active Web checks are restricted to explicitly authorized dedicated local labs. The API validates the exact loopback hostname and profile-specific port before an active profile runs.
 
 ## Security Model
 
@@ -320,11 +323,19 @@ Run selected Nuclei checks against local DVWA:
 python -m vulnscanner.main http://localhost:4280/login.php --nuclei-lab
 ```
 
-Start the dedicated local WordPress lab:
+Start the dedicated local WordPress lab and WPScan worker:
 
 ```bash
-docker compose -f lab/wordpress/compose.yml up -d
+docker compose -f lab/wordpress/compose.yml up -d --build
 ```
+
+Start the dedicated Nuclei worker after the DVWA lab is running:
+
+```bash
+docker compose -f lab/nuclei/compose.yml up -d --build
+```
+
+The Nuclei worker uses the local template repository mounted from `~/Tools/nuclei-templates` and communicates with the dedicated DVWA Docker network.
 
 Run WPScan against the local WordPress lab:
 
@@ -481,4 +492,4 @@ Unauthorized security testing may violate laws, contracts, or organizational pol
 
 **v1.1.0 Web MVP: complete and validated.**
 
-Current capabilities include deterministic scanning, browser-based passive public-target scanning, explicitly authorized local active scanning for DVWA and the dedicated second-order SQLi lab, Web audit logging, optional local AI enrichment, structured HTML and JSON reporting, scan history, Docker deployment, automated testing, GitHub Actions CI, and CI/CD-compatible risk gating.
+Current capabilities include deterministic scanning, browser-based passive public-target scanning, explicitly authorized local active scanning for DVWA SQLi/reflected XSS, Nuclei allowlisted templates, the dedicated second-order SQLi lab, and WPScan WordPress assessment, isolated external-scanner workers without Docker socket exposure, Web audit logging, optional local AI enrichment, structured HTML and JSON reporting, scan history, Docker deployment, automated testing, GitHub Actions CI, and CI/CD-compatible risk gating.

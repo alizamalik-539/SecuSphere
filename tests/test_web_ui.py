@@ -24,6 +24,10 @@ class TestWebUi(unittest.TestCase):
         self.assertIn("Passive Scan", response.text)
         self.assertIn("Authorized Active Scan", response.text)
         self.assertIn('id="active-profile"', response.text)
+        self.assertIn('value="dvwa"', response.text)
+        self.assertIn('value="nuclei"', response.text)
+        self.assertIn('value="second_order"', response.text)
+        self.assertIn('value="wpscan"', response.text)
         self.assertIn('id="authorization-confirmed"', response.text)
 
     def test_stylesheet_is_served(self):
@@ -42,6 +46,10 @@ class TestWebUi(unittest.TestCase):
         self.assertIn("authorization_confirmed", response.text)
         self.assertIn("active_profile", response.text)
         self.assertIn("authorized_active", response.text)
+        self.assertIn("ACTIVE_PROFILE_TARGETS", response.text)
+        self.assertIn("127.0.0.1:4280/login.php", response.text)
+        self.assertIn("127.0.0.1:9001/", response.text)
+        self.assertIn("127.0.0.1:8081/wp-login.php", response.text)
 
 
 if __name__ == "__main__":
