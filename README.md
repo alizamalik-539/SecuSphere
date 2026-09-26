@@ -23,6 +23,7 @@ The project keeps vulnerability detection deterministic and uses local AI only t
 - Local-lab second-order SQL injection detection
 - Local-lab reflected XSS detection
 - Local WordPress security assessment with WPScan
+- Browser-based authorized WPScan execution through an isolated WPScan worker
 - CWE metadata
 - OWASP Top 10:2025 mapping
 - Custom deterministic Risk Score
@@ -120,14 +121,17 @@ Second-order SQL injection testing uses the dedicated `--second-order-lab` optio
 
 External targets are rejected by the active-check guard.
 
-The Web UI exposes only the built-in active profiles that can run without privileged Docker access:
+The Web UI exposes the following authorized active profiles:
 
 - DVWA SQL injection + reflected XSS on port `4280`
 - dedicated second-order SQL injection lab on port `9001`
+- WordPress WPScan assessment on port `8081`
 
 Web active scans require explicit authorization confirmation and accept only exact `localhost` or `127.0.0.1` lab targets on the profile-specific port. When the Web application runs inside Docker, validated loopback lab requests are transported through Docker Desktop's `host.docker.internal` bridge while report URLs remain normalized to the user-facing local target.
 
-Nuclei and WPScan remain CLI-only integrations. The Web container intentionally does not mount the Docker socket or expose Docker daemon access merely to execute these external scanner containers.
+WPScan Web execution uses a dedicated isolated worker based on the official WPScan image. The FastAPI Web container communicates with that worker over HTTP and does not receive Docker daemon or Docker socket access.
+
+Nuclei remains CLI-only for now.
 
 Completed Web scans are appended to `reports/web/audit.jsonl` with scan mode, active profile, authorization state, target, timestamp, AI state, scan ID, and finding count.
 
@@ -137,7 +141,7 @@ Nuclei integration is restricted to the local DVWA lab through the `--nuclei-lab
 
 When available, Nuclei metadata is preserved in the unified Finding model, including CWE, CVE, description, remediation, matched endpoint, and template URL evidence.
 
-WPScan integration uses the dedicated local WordPress Docker lab through the `--wpscan-lab` option. Execution is restricted to `localhost` or `127.0.0.1` on port `8081`. WPScan JSON results are normalized into the unified `Finding` model and included in risk scoring and HTML/JSON reports.
+WPScan integration supports both CLI and Web workflows against the dedicated local WordPress Docker lab. Execution is restricted to `localhost` or `127.0.0.1` on port `8081`. The Web workflow uses a dedicated `wpscan-worker` service, while the CLI keeps the existing `--wpscan-lab` integration. WPScan JSON results are normalized into the unified `Finding` model and included in risk scoring and HTML/JSON reports.
 
 ## Project Architecture
 
@@ -410,11 +414,11 @@ python -m unittest discover -s tests -v
 Current validation:
 
 ```text
-132 automated tests
-132 passed
+135 automated tests
+135 passed
 ```
 
-The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, WPScan parsing, WordPress finding conversion, WPScan local-target guards, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, passive and authorized-active Web API behavior, authorization and target guards, Web audit logging, downloads, history, scan deletion, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
+The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, WPScan parsing, WordPress finding conversion, WPScan local-target guards, WPScan worker integration, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, passive and authorized-active Web API behavior, authorization and target guards, Web audit logging, downloads, history, scan deletion, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
 
 ## Continuous Integration
 
@@ -447,7 +451,7 @@ The validation covered reconnaissance, HTTP analysis, directory enumeration, con
 The current project state was validated with:
 
 ```text
-132/132 automated tests passing
+132/135 automated tests passing
 Docker container healthy
 Healthcheck failing streak: 0
 Web UI available on port 8000

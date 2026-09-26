@@ -130,11 +130,12 @@ class TestWebActiveModes(unittest.TestCase):
             response.json()["detail"].lower(),
         )
 
-    def test_wpscan_is_cli_only_in_web_mode(self):
+
+    def test_wpscan_profile_rejects_wrong_port(self):
         response = client.post(
             "/api/scans",
             json={
-                "target": "http://127.0.0.1:8081/wp-login.php",
+                "target": "http://127.0.0.1:4280/login.php",
                 "mode": "authorized_active",
                 "active_profile": "wpscan",
                 "authorization_confirmed": True,
@@ -142,10 +143,7 @@ class TestWebActiveModes(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn(
-            "cli-only",
-            response.json()["detail"].lower(),
-        )
+        self.assertIn("8081", response.json()["detail"])
 
     @patch("vulnscanner.web_api.run_scan")
     @patch("vulnscanner.web_api.run_authorized_active_profile")

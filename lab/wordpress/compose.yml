@@ -27,6 +27,17 @@
     volumes:
       - wordpress_data:/var/www/html
 
+  wpscan-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.wpscan-worker
+    container_name: vulnscan-wpscan-worker
+    restart: unless-stopped
+    depends_on:
+      - wordpress
+    ports:
+      - "127.0.0.1:8787:8787"
+
 volumes:
   wordpress_db_data:
   wordpress_data:

@@ -1,6 +1,9 @@
 import json
+import os
 import subprocess
 from urllib.parse import urlparse
+
+import requests
 
 from vulnscanner.models import Finding
 
@@ -292,3 +295,56 @@ def run_wpscan_docker(
     data = parse_wpscan_output(completed.stdout)
 
     return wpscan_data_to_findings(data)
+
+def run_wpscan_worker(
+    worker_url: str | None = None,
+    timeout_seconds: int = 130,
+) -> list[Finding]:
+    url = worker_url or os.getenv(
+        "WPSCAN_WORKER_URL",
+        "http://host.docker.internal:8787/scan",
+    )
+
+    try:
+        response = requests.post(
+            url,
+            json={},
+            timeout=timeout_seconds,
+        )
+    except requests.RequestException as exc:
+        raise WPScanExecutionError(
+            "Unable to reach WPScan worker"
+        ) from exc
+
+    if response.status_code != 200:
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+
+        detail = (
+            payload.get("details")
+            or payload.get("error")
+            or response.text.strip()
+            or f"HTTP {response.status_code}"
+        )
+
+        raise WPScanExecutionError(
+            f"WPScan worker failed: {detail}"
+        )
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise WPScanExecutionError(
+            "WPScan worker returned invalid JSON"
+        ) from exc
+
+    result = payload.get("result")
+
+    if not isinstance(result, dict):
+        raise WPScanExecutionError(
+            "WPScan worker response did not contain a result"
+        )
+
+    return wpscan_data_to_findings(result)

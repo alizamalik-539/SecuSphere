@@ -14,5 +14,6 @@ services:
       WEB_SCAN_RATE_LIMIT: "30"
       WEB_SCAN_RATE_WINDOW_SECONDS: "60"
       WEB_REPORT_RETENTION: "50"
+      WPSCAN_WORKER_URL: "http://host.docker.internal:8787/scan"
     volumes:
       - ./reports:/app/reports

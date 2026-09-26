@@ -18,6 +18,7 @@ from vulnscanner.nuclei import (
 from vulnscanner.wpscan import (
     WPScanExecutionError,
     run_wpscan_docker,
+    run_wpscan_worker,
     validate_wpscan_lab_target,
 )
 
@@ -36,6 +37,7 @@ PROFILE_PORTS = {
 WEB_ACTIVE_PROFILES = {
     "dvwa",
     "second_order",
+    "wpscan",
 }
 
 
@@ -236,10 +238,7 @@ def run_authorized_active_profile(
         try:
             validate_wpscan_lab_target(target_url)
 
-            findings = run_wpscan_docker(
-                target_url="http://wordpress",
-                docker_network="wordpress_default",
-            )
+            findings = run_wpscan_worker()
 
             _normalize_findings(
                 findings,

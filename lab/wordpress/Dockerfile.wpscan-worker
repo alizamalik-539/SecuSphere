@@ -1,0 +1,5 @@
+﻿FROM wpscanteam/wpscan:latest
+
+COPY wpscan_worker.rb /opt/wpscan-worker/wpscan_worker.rb
+
+ENTRYPOINT ["ruby", "/opt/wpscan-worker/wpscan_worker.rb"]
