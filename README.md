@@ -21,6 +21,7 @@ The project keeps vulnerability detection deterministic and uses local AI only t
 - Local-lab SQL injection detection
 - Local-lab second-order SQL injection detection
 - Local-lab reflected XSS detection
+- Local WordPress security assessment with WPScan
 - CWE metadata
 - OWASP Top 10:2025 mapping
 - Custom deterministic Risk Score
@@ -118,6 +119,8 @@ The active checks are designed for intentionally vulnerable local labs such as D
 Nuclei integration is restricted to the local DVWA lab through the `--nuclei-lab` option. The allowlisted template set covers PHP detection, Apache detection, `robots.txt` discovery, and PHPinfo exposure detection.
 
 When available, Nuclei metadata is preserved in the unified Finding model, including CWE, CVE, description, remediation, matched endpoint, and template URL evidence.
+
+WPScan integration uses the dedicated local WordPress Docker lab through the `--wpscan-lab` option. Execution is restricted to `localhost` or `127.0.0.1` on port `8081`. WPScan JSON results are normalized into the unified `Finding` model and included in risk scoring and HTML/JSON reports.
 
 ## Project Architecture
 
@@ -294,6 +297,20 @@ Run selected Nuclei checks against local DVWA:
 python -m vulnscanner.main http://localhost:4280/login.php --nuclei-lab
 ```
 
+Start the dedicated local WordPress lab:
+
+```bash
+docker compose -f lab/wordpress/compose.yml up -d
+```
+
+Run WPScan against the local WordPress lab:
+
+```bash
+python -m vulnscanner.main http://127.0.0.1:8081/wp-login.php --wpscan-lab
+```
+
+WPScan results are converted into the project's unified `Finding` model. The current local validation includes WordPress security observations and component detection.
+
 ## Local AI Enrichment
 
 Pull the local model:
@@ -375,11 +392,11 @@ python -m unittest discover -s tests -v
 Current validation:
 
 ```text
-110 automated tests
-110 passed
+122 automated tests
+122 passed
 ```
 
-The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, Web API behavior, downloads, history, scan deletion, target validation, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
+The suite covers core scanning logic, active-lab guards, first-order and second-order SQL injection checks, dedicated second-order SQLi lab behavior, WPScan parsing, WordPress finding conversion, WPScan local-target guards, AI parsing and enrichment, reports, risk scoring, TLS, URL validation, Web API behavior, downloads, history, scan deletion, target validation, redirect handling, security headers, request hardening, report cleanup, and the Web UI.
 
 ## Continuous Integration
 
@@ -391,7 +408,7 @@ The final Web MVP validation run completed successfully in GitHub Actions.
 
 ## Validated Local Lab
 
-The scanner was validated against a local DVWA environment.
+The scanner was validated against controlled local environments, including DVWA and a dedicated Docker-based WordPress lab.
 
 A complete CLI validation run produced:
 
@@ -405,14 +422,14 @@ Informational: 2
 AI enriched: 4
 ```
 
-The validation covered reconnaissance, HTTP analysis, directory enumeration, controlled SQL injection detection, controlled second-order SQL injection detection, controlled reflected XSS detection, deterministic risk scoring, local AI enrichment, HTML reporting, JSON reporting, and risk-gate evaluation.
+The validation covered reconnaissance, HTTP analysis, directory enumeration, controlled SQL injection detection, controlled second-order SQL injection detection, controlled reflected XSS detection, Nuclei integration, WPScan WordPress assessment, deterministic risk scoring, local AI enrichment, HTML reporting, JSON reporting, and risk-gate evaluation.
 
 ## Current Project Validation
 
 The current project state was validated with:
 
 ```text
-110/110 automated tests passing
+122/122 automated tests passing
 Docker container healthy
 Healthcheck failing streak: 0
 Web UI available on port 8000
