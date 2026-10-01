@@ -142,6 +142,10 @@ def parse_args():
     return parser.parse_args()
 
 
+def has_active_execution_error(*errors: str | None) -> bool:
+    return any(error is not None for error in errors)
+
+
 def build_origin(url: str) -> str:
     parsed = urlparse(url)
 
@@ -595,6 +599,17 @@ def main() -> int:
             f"AI enriched: "
             f"{ai_enriched_count}"
         )
+
+    active_execution_failed = has_active_execution_error(
+        active_error,
+        second_order_error,
+        nuclei_error,
+        wpscan_error,
+    )
+
+    if active_execution_failed:
+        print("Scan status: completed with active-scan errors")
+        return 2
 
     print("Scan status: completed")
 
