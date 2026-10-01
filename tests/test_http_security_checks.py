@@ -148,6 +148,35 @@ class TestHttpSecurityChecks(unittest.TestCase):
             titles,
         )
 
+    def test_duplicate_cookie_headers_are_deduplicated(self):
+        response = FakeResponse(
+            "http://example.test",
+            set_cookie_headers=[
+                (
+                    "PHPSESSID=abc123; Path=/; "
+                    "HttpOnly; SameSite=Strict"
+                ),
+                (
+                    "PHPSESSID=def456; Path=/; "
+                    "HttpOnly; SameSite=Strict"
+                ),
+            ],
+        )
+
+        findings = check_cookie_security(
+            response
+        )
+
+        self.assertEqual(
+            len(findings),
+            1,
+        )
+
+        self.assertEqual(
+            findings[0].title,
+            "Cookie Missing Secure: PHPSESSID",
+        )
+
     def test_secure_cookie_produces_no_findings(self):
         response = FakeResponse(
             "https://example.test",

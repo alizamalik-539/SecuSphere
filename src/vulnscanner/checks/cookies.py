@@ -87,4 +87,20 @@ def check_cookie_security(
                     )
                 )
 
-    return findings
+    deduplicated = []
+    seen = set()
+
+    for finding in findings:
+        key = (
+            finding.title,
+            finding.url,
+            finding.evidence,
+        )
+
+        if key in seen:
+            continue
+
+        seen.add(key)
+        deduplicated.append(finding)
+
+    return deduplicated
