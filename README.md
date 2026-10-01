@@ -490,6 +490,6 @@ Unauthorized security testing may violate laws, contracts, or organizational pol
 
 ## Project Status
 
-**v1.1.0 Web MVP: complete and validated.**
+**v1.1.1 Web MVP: complete and validated.**
 
 Current capabilities include deterministic scanning, browser-based passive public-target scanning, explicitly authorized local active scanning for DVWA SQLi/reflected XSS, Nuclei allowlisted templates, the dedicated second-order SQLi lab, and WPScan WordPress assessment, isolated external-scanner workers without Docker socket exposure, Web audit logging, optional local AI enrichment, structured HTML and JSON reporting, scan history, Docker deployment, automated testing, GitHub Actions CI, and CI/CD-compatible risk gating.

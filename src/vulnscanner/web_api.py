@@ -51,7 +51,7 @@ _AUDIT_LOG_LOCK = Lock()
 
 app = FastAPI(
     title="AI Web Vulnerability Scanner API",
-    version="1.1.0-web-mvp",
+    version="1.1.1-web-mvp",
 )
 
 app.mount(
