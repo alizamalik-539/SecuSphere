@@ -37,6 +37,20 @@ The project keeps vulnerability detection deterministic and uses local AI only t
 - CI/CD-friendly risk threshold gate
 - Automated test suite with GitHub Actions
 
+## Screenshots
+
+### Web Dashboard
+
+![AI Web Vulnerability Scanner Web Dashboard](docs/assets/web-dashboard.png)
+
+### DVWA Active Scan with Local AI Analysis
+
+![DVWA active scan report with AI-assisted analysis](docs/assets/dvwa-ai-report.png)
+
+### WordPress Assessment with WPScan
+
+![WordPress WPScan security report](docs/assets/wpscan-report.png)
+
 ## Web MVP
 
 The Web MVP provides a browser interface with two clearly separated modes: passive scanning for public HTTP(S) targets and explicitly authorized active scanning against dedicated local labs.
