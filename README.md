@@ -1,4 +1,4 @@
-﻿# AI Web Vulnerability Scanner
+﻿# SecuSphere
 
 [![Tests](https://github.com/Akhyame/ai-web-vulnerability-scanner/actions/workflows/tests.yml/badge.svg)](https://github.com/Akhyame/ai-web-vulnerability-scanner/actions/workflows/tests.yml)
 
